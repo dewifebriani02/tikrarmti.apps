@@ -97,7 +97,7 @@ export default function DashboardSidebar({ isOpen = false, onClose }: UniversalS
         icon: <GraduationCap className="h-5 w-5 text-green-600" />,
       });
       baseItems.push({
-        href: '/muallimah/kelas-berbayar',
+        href: '/admin/muallimah?tab=paid_classes',
         label: 'Kelas Berbayar MTI',
         icon: <Sparkles className="h-5 w-5 text-amber-500" />,
       });

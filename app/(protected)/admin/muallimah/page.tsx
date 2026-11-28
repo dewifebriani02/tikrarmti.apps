@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { Shield, ArrowLeft, GraduationCap, BarChart3, Users, FileText, Sparkles } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { Toaster } from 'sonner';
 import { MuallimahV2Tab } from '@/components/admin/muallimah-v2/MuallimahV2Tab';
@@ -12,14 +13,24 @@ import { MuallimahAvailabilityTab } from '@/components/admin/muallimah-v2/Mualli
 import { MuallimahPaidClassesTab } from '@/components/admin/muallimah-v2/MuallimahPaidClassesTab';
 import { cn } from '@/lib/utils';
 
-export default function AdminMuallimahPage() {
+type ValidTab = 'data' | 'paid_classes' | 'analysis_table' | 'availability' | 'analysis';
+
+function AdminMuallimahContent() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab') as ValidTab | null;
   const [mounted, setMounted] = useState(false);
-  const [activeTab, setActiveTab] = useState<'data' | 'paid_classes' | 'analysis_table' | 'availability' | 'analysis'>('data');
+  const [activeTab, setActiveTab] = useState<ValidTab>('data');
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (tabParam && ['data', 'paid_classes', 'analysis_table', 'availability', 'analysis'].includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
 
   if (!mounted) {
     return <div className="min-h-screen bg-gray-50/50" />;
@@ -134,5 +145,13 @@ export default function AdminMuallimahPage() {
         {activeTab === 'analysis' && <MuallimahAnalysisTab />}
       </div>
     </div>
+  );
+}
+
+export default function AdminMuallimahPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-gray-50/50" />}>
+      <AdminMuallimahContent />
+    </Suspense>
   );
 }
