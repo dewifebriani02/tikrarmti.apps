@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -21,7 +21,12 @@ import {
   Hourglass,
   UserCheck,
   Sparkles,
-  Edit2
+  Edit2,
+  Copy,
+  UploadCloud,
+  FileText,
+  Trash2,
+  ExternalLink
 } from 'lucide-react';
 import {
   RegistrationEditPhaseBanner,
@@ -30,7 +35,7 @@ import {
   type EditPhaseClientInfo,
 } from '@/components/registration/EditHistoryTimeline';
 import { useAuth } from '@/hooks/useAuth';
-import { canManagePaidClasses } from '@/lib/roles';
+import { canManagePaidClasses, formatMuallimahName } from '@/lib/roles';
 import { formatPaidClassDate } from '@/lib/flyer-prompt';
 import { toast, Toaster } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -109,6 +114,9 @@ export default function PendaftaranKelasBerbayarPage() {
   const [editHistory, setEditHistory] = useState<EditHistoryItem[]>([]);
   const [editReason, setEditReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploadingProof, setUploadingProof] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [registrationSuccess, setRegistrationSuccess] = useState<{
     classItem: PaidClass;
     groupLink: string | null;
@@ -149,8 +157,8 @@ export default function PendaftaranKelasBerbayarPage() {
         toast.error(data?.error?.message || data?.message || 'Gagal memuat daftar kelas berbayar');
       }
     } catch (err: any) {
-      console.error('Error fetching paid classes:', err);
-      toast.error('Terjadi kesalahan saat memuat data kelas');
+      console.error(err);
+      toast.error('Terjadi kesalahan saat memuat kelas');
     } finally {
       setLoading(false);
     }
@@ -160,12 +168,10 @@ export default function PendaftaranKelasBerbayarPage() {
     fetchApprovedClasses();
   }, []);
 
-  const openRegisterModal = (item: PaidClass) => {
-    setRegisteringClass(item);
-    setEditReason('');
-
-    if (item.is_user_registered && item.user_registration) {
-      const reg = item.user_registration;
+  const openRegisterModal = (c: PaidClass) => {
+    setRegisteringClass(c);
+    const reg = c.user_registration;
+    if (reg) {
       setEditingRegistration(reg);
       setFormData({
         full_name: reg.full_name || user?.full_name || '',
@@ -206,6 +212,42 @@ export default function PendaftaranKelasBerbayarPage() {
         payment_confirmed: false,
         payment_proof_url: '',
       });
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Ukuran berkas melebihi batas maksimal 10MB');
+      return;
+    }
+
+    try {
+      setUploadingProof(true);
+      const data = new FormData();
+      data.append('file', file);
+      data.append('bucket', 'documents');
+      data.append('subfolder', 'donations');
+
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        body: data,
+      });
+      const json = await res.json();
+      if (res.ok && json.success && json.url) {
+        setFormData(prev => ({ ...prev, payment_proof_url: json.url }));
+        toast.success('Bukti transfer berhasil diunggah');
+      } else {
+        toast.error(json.error || 'Gagal mengunggah bukti transfer');
+      }
+    } catch (err: any) {
+      console.error('Upload error:', err);
+      toast.error('Terjadi kesalahan saat mengunggah berkas bukti');
+    } finally {
+      setUploadingProof(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -258,48 +300,41 @@ export default function PendaftaranKelasBerbayarPage() {
       }
 
       if (isUpdating) {
-        toast.success(data?.data?.message || data?.message || 'Data pendaftaran berhasil diperbarui!');
+        toast.success('Data pendaftaran berhasil diperbarui!');
         setRegisteringClass(null);
         setEditingRegistration(null);
+        fetchApprovedClasses();
       } else {
-        toast.success('Alhamdulillah, pendaftaran berhasil dikirim!');
-        const targetClass = registeringClass;
-        setRegisteringClass(null);
         setRegistrationSuccess({
-          classItem: targetClass,
-          groupLink: targetClass.whatsapp_group_link || null,
+          classItem: registeringClass,
+          groupLink: registeringClass.whatsapp_group_link || null,
         });
+        setRegisteringClass(null);
+        setEditingRegistration(null);
+        fetchApprovedClasses();
       }
-
-      // Refresh list to update counter and registered status
-      fetchApprovedClasses();
     } catch (err: any) {
-      toast.error(err.message || 'Terjadi kesalahan');
+      console.error(err);
+      toast.error(err.message || 'Gagal menyimpan pendaftaran');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Unique list of schedule days
-  const availableDays = useMemo(() => {
-    const days = new Set<string>();
-    classes.forEach(c => {
-      if (c.schedule_day) days.add(c.schedule_day.trim());
-    });
-    return Array.from(days);
-  }, [classes]);
-
-  // Filtered classes
   const filteredClasses = useMemo(() => {
     return classes.filter(c => {
-      const query = searchQuery.toLowerCase().trim();
+      const query = searchQuery.toLowerCase();
+      const muallimahName = c.muallimah?.full_name || '';
+      const formattedMuallimah = formatMuallimahName(muallimahName);
+
       const matchSearch =
-        !query ||
+        !searchQuery.trim() ||
         c.class_name.toLowerCase().includes(query) ||
         c.subject_material.toLowerCase().includes(query) ||
         (c.description && c.description.toLowerCase().includes(query)) ||
         (c.student_prerequisites && c.student_prerequisites.toLowerCase().includes(query)) ||
-        (c.muallimah?.full_name && c.muallimah.full_name.toLowerCase().includes(query));
+        muallimahName.toLowerCase().includes(query) ||
+        formattedMuallimah.toLowerCase().includes(query);
 
       const matchDay = selectedDay === 'all' || c.schedule_day.trim() === selectedDay;
 
@@ -359,194 +394,138 @@ export default function PendaftaranKelasBerbayarPage() {
                 size="sm"
                 onClick={fetchApprovedClasses}
                 disabled={loading}
-                className="rounded-xl border-gray-200 text-xs font-bold gap-1.5"
+                className="rounded-xl text-xs gap-1.5"
               >
                 <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
-                <span className="hidden sm:inline">Segarkan Data</span>
+                Refresh
               </Button>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-8">
-        {/* Banner Hero */}
-        <div className="rounded-3xl p-6 sm:p-8 md:p-10 bg-gradient-to-br from-indigo-950 via-slate-900 to-purple-950 text-white relative overflow-hidden shadow-xl shadow-indigo-950/20">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-80 h-80 bg-purple-500/10 rounded-full blur-2xl pointer-events-none" />
-
-          <div className="relative z-10 max-w-3xl space-y-3 sm:space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-gradient-to-r from-amber-400 to-yellow-500 text-amber-950 font-black text-xs uppercase tracking-wider px-3 py-1 shadow-sm border-none">
-                <Crown className="w-3.5 h-3.5 mr-1" />
-                Resmi Terverifikasi MTI
-              </Badge>
-              <span className="text-xs font-bold text-indigo-200 bg-white/10 px-3 py-1 rounded-full border border-white/10 backdrop-blur-xs">
-                Kelompok Kecil 5–15 Thalibah
-              </span>
-            </div>
-
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-white tracking-tight leading-tight">
-              Talaqqi Intensif &amp; Bimbingan Khusus Bersama <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-indigo-200">Mu'allimah MTI</span>
+      {/* Main Container */}
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {/* Banner Motivasi & Info */}
+        <div className="rounded-3xl bg-gradient-to-r from-indigo-900 via-indigo-800 to-purple-900 text-white p-6 sm:p-8 shadow-xl relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-96 h-96 bg-radial from-white/10 to-transparent blur-2xl pointer-events-none" />
+          <div className="relative z-10 max-w-2xl space-y-3">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-amber-300 text-xs font-bold backdrop-blur-sm">
+              <Sparkles className="w-3.5 h-3.5" />
+              Talaqqi Intensif &amp; Terbimbing
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-snug">
+              Belajar Langsung Bersama Mu'allimah Pilihan MTI
             </h2>
-
-            <p className="text-xs sm:text-sm text-indigo-100/90 leading-relaxed font-normal">
-              Kelas berbayar merupakan program bimbingan privat dan halaqah tematik terstruktur yang diajukan langsung oleh para Mu'allimah senior MTI dan telah disetujui kurikulumnya oleh Manajemen Pusat Markaz Tikrar Indonesia.
+            <p className="text-xs sm:text-sm text-indigo-100/90 leading-relaxed">
+              Program bimbingan Al-Qur'an dan tajwid eksklusif dengan kuota terbatas (maks. 10 thalibah per kelas), interaksi tatap muka virtual berkala via Zoom, koreksi makhraj mendalam, serta sertifikasi resmi.
             </p>
-
-            <div className="pt-2 flex flex-wrap gap-4 text-xs font-semibold text-indigo-200">
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                <span>Ruang Zoom Cloud MTI Resmi</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                <span>Simakan Personal Makhraj &amp; Tajwid</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                <span>Pengingat WhatsApp Otomatis Sebelum Mulai</span>
-              </div>
-            </div>
           </div>
         </div>
 
-        {/* Search & Filter Bar */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        {/* Filter & Search Bar */}
+        <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Cari kelas, nama ustadzah, atau materi pembelajaran..."
+              placeholder="Cari nama kelas, ustadzah, materi, atau pra-syarat..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-gray-50/50"
+              className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
             />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Filter className="w-4 h-4 text-gray-500" />
-              <select
-                value={selectedDay}
-                onChange={e => setSelectedDay(e.target.value)}
-                className="px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white"
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
+            <Filter className="w-4 h-4 text-gray-400 shrink-0" />
+            {['all', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Ahad'].map(day => (
+              <button
+                key={day}
+                onClick={() => setSelectedDay(day)}
+                className={cn(
+                  'px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all',
+                  selectedDay === day
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                )}
               >
-                <option value="all">Semua Hari Jadwal</option>
-                {availableDays.map(day => (
-                  <option key={day} value={day}>
-                    Hari {day}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="text-xs font-bold text-gray-500 px-3 py-2 bg-gray-100 rounded-xl">
-              {filteredClasses.length} Kelas Tersedia
-            </div>
+                {day === 'all' ? 'Semua Hari' : day}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Classes Grid */}
+        {/* Classes List */}
         {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center space-y-3 bg-white rounded-3xl border border-gray-100 shadow-sm">
-            <RefreshCw className="w-8 h-8 text-indigo-600 animate-spin" />
-            <p className="text-sm font-bold text-gray-500">Memuat daftar kelas berbayar resmi dari Mu'allimah...</p>
+          <div className="py-20 text-center">
+            <RefreshCw className="w-8 h-8 text-indigo-500 animate-spin mx-auto mb-3" />
+            <p className="text-sm text-gray-500 font-medium">Memuat program kelas berbayar...</p>
           </div>
         ) : filteredClasses.length === 0 ? (
-          <div className="py-20 text-center bg-white rounded-3xl border border-gray-100 shadow-sm p-6 space-y-4">
-            <div className="w-16 h-16 bg-indigo-50 rounded-2xl flex items-center justify-center mx-auto text-indigo-600">
+          <div className="bg-white rounded-3xl p-12 text-center border border-gray-100 shadow-sm max-w-lg mx-auto space-y-3">
+            <div className="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
               <BookOpen className="w-8 h-8" />
             </div>
-            <div className="space-y-1 max-w-md mx-auto">
-              <h3 className="text-lg font-bold text-gray-900">Belum Ada Kelas yang Sesuai</h3>
-              <p className="text-xs text-gray-500 leading-relaxed">
-                Tidak ditemukan kelas berbayar yang cocok dengan pencarian atau filter hari yang Ukhti pilih. Silakan atur ulang kata kunci pencarian.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedDay('all');
-                }}
-                className="rounded-xl text-xs font-bold"
-              >
-                Reset Filter
-              </Button>
-              {canOpenPaidClasses && (
+            <h3 className="font-bold text-gray-900 text-base">Tidak ada kelas yang sesuai</h3>
+            <p className="text-xs text-gray-500 leading-relaxed">
+              Belum ada kelas berbayar yang dibuka untuk kriteria filter ini. Silakan coba pilih hari lain atau bersihkan kata kunci pencarian.
+            </p>
+            {canOpenPaidClasses && (
+              <div className="pt-2">
                 <Link
                   href="/muallimah/kelas-berbayar"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition-colors shadow-sm"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                  Ajukan Kelas (Khusus Mu'allimah)
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Buka Kelas Bimbingan Baru
                 </Link>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredClasses.map(c => {
-              const enrolled = c.enrolled_count || 0;
+              const enrolled = c.enrolled_count ?? 0;
               const max = c.max_students || 10;
-              const remaining = Math.max(0, max - enrolled);
-              const isFull = enrolled >= max;
-              const isUserRegistered = Boolean(c.is_user_registered);
-              const percentage = Math.min(100, Math.round((enrolled / max) * 100));
-              const startShort = formatPaidClassDate(c.start_date, 'short');
-              const endShort = formatPaidClassDate(c.estimated_end_date, 'short');
+              const remaining = typeof c.remaining_slots === 'number' ? c.remaining_slots : Math.max(0, max - enrolled);
+              const isFull = c.is_full ?? remaining <= 0;
+              const isRegistered = c.is_user_registered ?? Boolean(c.user_registration);
 
               return (
                 <Card
                   key={c.id}
-                  className="rounded-3xl border-2 border-indigo-100/80 hover:border-indigo-300 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group bg-white"
+                  className="rounded-3xl border border-gray-100 hover:border-indigo-200 transition-all shadow-sm hover:shadow-md flex flex-col justify-between overflow-hidden bg-white group"
                 >
-                  <CardContent className="p-6 space-y-5 flex-1 flex flex-col justify-between">
-                    <div className="space-y-4">
+                  <CardContent className="p-5 sm:p-6 space-y-4 flex-1 flex flex-col justify-between">
+                    <div className="space-y-3">
                       {/* Top Badges */}
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200">
-                          {c.schedule_day}
-                        </span>
+                        <Badge
+                          variant="secondary"
+                          className="bg-indigo-50 text-indigo-700 font-bold text-[11px] px-2.5 py-1 rounded-lg border border-indigo-100"
+                        >
+                          <Crown className="w-3 h-3 mr-1 text-amber-500" />
+                          Kelas Eksklusif
+                        </Badge>
 
-                        {isUserRegistered ? (
-                          <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" />
-                            Terdaftar
-                          </span>
-                        ) : isFull ? (
-                          <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200">
-                            Penuh
-                          </span>
-                        ) : remaining <= 3 ? (
-                          <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200 animate-pulse">
-                            Sisa {remaining} Kuota!
-                          </span>
+                        {isFull ? (
+                          <Badge variant="destructive" className="rounded-lg text-[10px] font-bold">
+                            Penuh ({enrolled}/{max})
+                          </Badge>
                         ) : (
-                          <span className="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                            Tersedia
-                          </span>
+                          <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-[10px] font-bold">
+                            Sisa {remaining} Kursi
+                          </Badge>
                         )}
                       </div>
 
-                      {/* Class Title & Material */}
+                      {/* Title & Subject */}
                       <div>
-                        <h3 className="text-lg font-black text-gray-900 group-hover:text-indigo-900 transition-colors leading-snug">
+                        <h3 className="font-bold text-gray-900 text-base sm:text-lg group-hover:text-indigo-700 transition-colors line-clamp-2">
                           {c.class_name}
                         </h3>
-                        <p className="text-xs font-semibold text-indigo-700 mt-1 flex items-center gap-1">
-                          <BookOpen className="w-3.5 h-3.5 flex-shrink-0" />
+                        <p className="text-xs text-gray-500 font-medium flex items-center gap-1.5 mt-1">
+                          <BookOpen className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
                           <span>{c.subject_material}</span>
                         </p>
                       </div>
@@ -561,7 +540,7 @@ export default function PendaftaranKelasBerbayarPage() {
                             Pengampu Resmi
                           </p>
                           <p className="text-xs font-bold text-gray-900 truncate">
-                            {c.muallimah?.full_name || 'Muallimah Terverifikasi'}
+                            {c.muallimah?.full_name ? formatMuallimahName(c.muallimah.full_name) : 'Ustadzah Muallimah Terverifikasi'}
                           </p>
                         </div>
                       </div>
@@ -586,64 +565,92 @@ export default function PendaftaranKelasBerbayarPage() {
                         </div>
                       )}
 
-                      {/* Schedule, Time, Dates & Duration */}
-                      <div className="space-y-1.5 pt-2 border-t border-gray-100 text-xs text-gray-700">
-                        <div className="flex items-center gap-2">
-                          <Calendar className="w-3.5 h-3.5 text-gray-400" />
-                          <span>Hari: <strong className="text-gray-900">{c.schedule_day}</strong></span>
+                      {/* Schedule, Period & Duration Grid */}
+                      <div className="p-3 rounded-2xl bg-indigo-50/50 border border-indigo-100 space-y-2 text-xs">
+                        <div className="flex items-center justify-between text-indigo-950">
+                          <span className="flex items-center gap-1.5 font-medium text-gray-600">
+                            <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+                            Jadwal
+                          </span>
+                          <span className="font-bold">{c.schedule_day}</span>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <Clock className="w-3.5 h-3.5 text-gray-400" />
-                          <span>Waktu: <strong className="text-gray-900">{c.time_start} - {c.time_end} {c.timezone || 'WIB'}</strong></span>
+                        <div className="flex items-center justify-between text-indigo-950">
+                          <span className="flex items-center gap-1.5 font-medium text-gray-600">
+                            <Clock className="w-3.5 h-3.5 text-indigo-600" />
+                            Waktu
+                          </span>
+                          <span className="font-bold">
+                            {c.time_start} - {c.time_end} {c.timezone}
+                          </span>
                         </div>
+
                         {c.duration_info && (
-                          <div className="flex items-center gap-2">
-                            <Hourglass className="w-3.5 h-3.5 text-teal-600" />
-                            <span>Durasi: <strong className="text-teal-800">{c.duration_info}</strong></span>
+                          <div className="flex items-center justify-between text-teal-950 pt-1 border-t border-indigo-100/60">
+                            <span className="flex items-center gap-1.5 font-medium text-gray-600">
+                              <Hourglass className="w-3.5 h-3.5 text-teal-600" />
+                              Durasi Program
+                            </span>
+                            <span className="font-bold text-teal-900">{c.duration_info}</span>
                           </div>
                         )}
-                        {startShort && (
-                          <div className="flex items-center gap-2">
-                            <CalendarRange className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>
-                              Periode: <strong className="text-emerald-800">Mulai {startShort}</strong>
-                              {endShort ? ` (Est. selesai ${endShort})` : ''}
+
+                        {c.start_date && (
+                          <div className="flex items-center justify-between text-emerald-950 pt-1 border-t border-indigo-100/60">
+                            <span className="flex items-center gap-1.5 font-medium text-gray-600">
+                              <CalendarRange className="w-3.5 h-3.5 text-emerald-600" />
+                              Tanggal Mulai
+                            </span>
+                            <span className="font-bold text-emerald-900">
+                              {formatPaidClassDate(c.start_date, 'long')}
+                            </span>
+                          </div>
+                        )}
+
+                        {c.estimated_end_date && (
+                          <div className="flex items-center justify-between text-emerald-950">
+                            <span className="flex items-center gap-1.5 font-medium text-gray-600">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              Estimasi Selesai
+                            </span>
+                            <span className="font-bold text-emerald-900">
+                              {formatPaidClassDate(c.estimated_end_date, 'long')}
                             </span>
                           </div>
                         )}
                       </div>
 
-                      {/* Quota Progress Bar */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[11px] font-medium text-gray-500">
-                          <span>Kapasitas Peserta:</span>
-                          <span className="font-bold text-gray-800">
-                            {enrolled} / {max} Thalibah
-                          </span>
+                      {/* Facilities */}
+                      {c.facilities && (
+                        <div className="text-[11px] text-gray-500 flex flex-wrap gap-1.5">
+                          {c.facilities.split(',').map((fac, idx) => (
+                            <span
+                              key={idx}
+                              className="px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 font-medium"
+                            >
+                              ✓ {fac.trim()}
+                            </span>
+                          ))}
                         </div>
-                        <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                          <div
-                            className={cn(
-                              'h-full transition-all duration-500',
-                              isFull ? 'bg-rose-500' : percentage >= 70 ? 'bg-amber-500' : 'bg-emerald-500'
-                            )}
-                            style={{ width: `${percentage}%` }}
-                          />
-                        </div>
-                      </div>
+                      )}
                     </div>
 
-                    {/* Bottom Fee & Action Button */}
+                    {/* Bottom Action Area */}
                     <div className="pt-4 border-t border-gray-100 space-y-3">
                       <div className="flex items-baseline justify-between">
-                        <span className="text-xs font-bold text-gray-500">Infaq / Biaya:</span>
-                        <span className="text-base sm:text-lg font-black text-indigo-900">
-                          {c.fee_amount > 0 ? formatRupiah(c.fee_amount) : 'Gratis'}
-                          <span className="text-[11px] font-semibold text-gray-500 ml-1">/ bulan</span>
+                        <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                          Infaq Program
                         </span>
+                        <div className="text-right">
+                          <span className="text-lg font-black text-indigo-950">
+                            {formatRupiah(c.fee_amount)}
+                          </span>
+                          <span className="text-[10px] text-gray-400 font-medium block">
+                            / Thalibah
+                          </span>
+                        </div>
                       </div>
 
-                      {isUserRegistered ? (
+                      {isRegistered ? (
                         <div className="space-y-2">
                           <Button
                             disabled
@@ -702,9 +709,10 @@ export default function PendaftaranKelasBerbayarPage() {
 
       {/* MODAL REGISTRASI THALIBAH */}
       {registeringClass && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[92vh]">
-            <div className="p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/80">
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 pb-24 sm:pb-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[85vh] sm:max-h-[90vh]">
+            {/* Modal Header */}
+            <div className="p-4 sm:p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/80 shrink-0">
               <div className="space-y-0.5">
                 <span className="text-[10px] font-black uppercase text-indigo-700 tracking-wider">
                   {editingRegistration ? 'Edit Data Pendaftaran Thalibah' : 'Formulir Pendaftaran Thalibah'}
@@ -714,6 +722,7 @@ export default function PendaftaranKelasBerbayarPage() {
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => {
                   setRegisteringClass(null);
                   setEditingRegistration(null);
@@ -724,7 +733,8 @@ export default function PendaftaranKelasBerbayarPage() {
               </button>
             </div>
 
-            <form onSubmit={handleRegisterSubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 text-sm">
+            {/* Scrollable Form Body */}
+            <form id="register-class-form" onSubmit={handleRegisterSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 text-sm">
               {editingRegistration && (
                 <div className="space-y-3">
                   <RegistrationEditPhaseBanner
@@ -738,12 +748,13 @@ export default function PendaftaranKelasBerbayarPage() {
                   />
                 </div>
               )}
+
               {/* Summary Card */}
               <div className="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200 text-indigo-950 space-y-2 text-xs">
                 <div className="flex justify-between items-center">
                   <span className="font-bold">Pengampu:</span>
                   <span className="font-semibold text-indigo-900">
-                    {registeringClass.muallimah?.full_name || 'Muallimah MTI'}
+                    {registeringClass.muallimah?.full_name ? formatMuallimahName(registeringClass.muallimah.full_name) : 'Ustadzah Muallimah MTI'}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
@@ -878,65 +889,160 @@ export default function PendaftaranKelasBerbayarPage() {
                 />
               </div>
 
-              {/* Info Rekening Infaq */}
-              <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 text-amber-950 space-y-1.5 text-xs">
-                <p className="font-bold flex items-center gap-1.5">
+              {/* Info Rekening Infaq Resmi Markaz Tikrar */}
+              <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 text-amber-950 space-y-2 text-xs">
+                <p className="font-bold flex items-center gap-1.5 text-amber-900">
                   <ShieldCheck className="w-4 h-4 text-amber-700" />
                   Rekening Infaq Resmi Markaz Tikrar:
                 </p>
-                <p className="font-mono font-black text-sm text-gray-900">
-                  Bank Syariah Indonesia (BSI) 726-281-9988
-                </p>
-                <p className="text-[11px] text-gray-600">
-                  a.n. <strong>Yayasan Markaz Tikrar Indonesia</strong> (Konfirmasi otomatis via sistem)
+                <div className="flex items-center justify-between bg-white/90 p-2.5 rounded-xl border border-amber-200/80">
+                  <div>
+                    <p className="font-bold text-gray-900 text-xs">Bank Syariah Indonesia (BSI)</p>
+                    <p className="font-mono font-black text-sm text-indigo-950 tracking-wider">7345608197</p>
+                    <p className="text-[11px] text-gray-600">a.n. <strong>Mara Martalena</strong></p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText('7345608197');
+                      toast.success('Nomor rekening BSI 7345608197 berhasil disalin!');
+                    }}
+                    className="px-2.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    Salin
+                  </button>
+                </div>
+                <p className="text-[10.5px] text-amber-800/90 leading-tight">
+                  Silakan transfer infaq sesuai nominal ke rekening di atas dan unggah bukti transfer di bawah ini.
                 </p>
               </div>
 
+              {/* Upload File Bukti Transfer */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">
-                  Link / URL Bukti Transfer Infaq (Opsional)
+                <label className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center justify-between">
+                  <span>Upload File Bukti Transfer Infaq</span>
+                  <span className="text-[11px] font-normal text-gray-500 normal-case">(Maks. 10MB)</span>
                 </label>
-                <input
-                  type="text"
-                  value={formData.payment_proof_url}
-                  onChange={e => setFormData(prev => ({ ...prev, payment_proof_url: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                  placeholder="https://drive.google.com/... atau konfirmasi via WhatsApp"
-                />
-              </div>
 
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRegisteringClass(null);
-                    setEditingRegistration(null);
-                  }}
-                  className="px-4 py-2.5 text-xs font-bold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
-                >
-                  Batal
-                </button>
-                <Button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-6 py-2.5 text-xs font-bold bg-gradient-to-r from-indigo-700 to-purple-800 hover:from-indigo-800 hover:to-purple-900 text-white rounded-xl shadow-md transition-all flex items-center gap-2"
-                >
-                  {isSubmitting ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Send className="w-4 h-4" />
-                  )}
-                  {editingRegistration ? 'Simpan Perubahan' : 'Kirim Pendaftaran'}
-                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                  id="payment-proof-file-input"
+                />
+
+                {formData.payment_proof_url ? (
+                  <div className="flex items-center justify-between p-3 rounded-xl border border-emerald-200 bg-emerald-50/70 text-xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                        {formData.payment_proof_url.toLowerCase().endsWith('.pdf') ? (
+                          <FileText className="w-4 h-4" />
+                        ) : (
+                          <CheckCircle2 className="w-4 h-4" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-bold text-emerald-950 truncate">Bukti Transfer Terunggah</p>
+                        <a
+                          href={formData.payment_proof_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[11px] text-emerald-700 hover:text-emerald-900 underline inline-flex items-center gap-1"
+                        >
+                          Lihat Berkas <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={uploadingProof}
+                        className="px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 rounded-lg transition-colors"
+                      >
+                        Ganti
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, payment_proof_url: '' }))}
+                        disabled={uploadingProof}
+                        className="p-1 text-gray-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
+                        title="Hapus Bukti Transfer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingProof}
+                    className={cn(
+                      'w-full border-2 border-dashed rounded-xl p-4 flex flex-col items-center justify-center gap-2 transition-all text-xs',
+                      uploadingProof
+                        ? 'border-indigo-300 bg-indigo-50/50 cursor-wait text-indigo-700'
+                        : 'border-gray-200 hover:border-indigo-400 bg-gray-50/50 hover:bg-indigo-50/20 text-gray-600 hover:text-indigo-900'
+                    )}
+                  >
+                    {uploadingProof ? (
+                      <>
+                        <RefreshCw className="w-6 h-6 animate-spin text-indigo-600" />
+                        <span className="font-semibold text-indigo-900">Mengunggah file bukti transfer...</span>
+                        <span className="text-[10px] text-gray-400">Mohon tunggu sebentar</span>
+                      </>
+                    ) : (
+                      <>
+                        <div className="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600">
+                          <UploadCloud className="w-5 h-5" />
+                        </div>
+                        <div className="text-center">
+                          <span className="font-bold text-gray-900">Klik untuk upload file bukti transfer</span>
+                          <p className="text-[11px] text-gray-500 mt-0.5">Mendukung file Gambar (JPG, PNG, WEBP) atau PDF (maks. 10MB)</p>
+                        </div>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </form>
+
+            {/* Sticky Modal Footer - Always visible above mobile bottom navbar */}
+            <div className="p-4 sm:p-5 border-t border-gray-100 bg-gray-50/90 flex items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setRegisteringClass(null);
+                  setEditingRegistration(null);
+                }}
+                className="px-4 py-2.5 text-xs font-bold text-gray-600 hover:bg-gray-200/60 rounded-xl transition-colors"
+              >
+                Batal
+              </button>
+              <Button
+                type="submit"
+                form="register-class-form"
+                disabled={isSubmitting || uploadingProof}
+                className="px-6 py-2.5 text-xs font-bold bg-gradient-to-r from-indigo-700 to-purple-800 hover:from-indigo-800 hover:to-purple-900 text-white rounded-xl shadow-md transition-all flex items-center gap-2"
+              >
+                {isSubmitting ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+                {editingRegistration ? 'Simpan Perubahan' : 'Kirim Pendaftaran'}
+              </Button>
+            </div>
           </div>
         </div>
       )}
 
       {/* MODAL SUKSES REGISTRASI */}
       {registrationSuccess && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 pb-24 sm:pb-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden text-center p-6 space-y-4">
             <div className="w-16 h-16 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto text-emerald-600 shadow-inner">
               <CheckCircle2 className="w-10 h-10" />
@@ -952,7 +1058,7 @@ export default function PendaftaranKelasBerbayarPage() {
             <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-950 text-left space-y-1.5">
               <p className="font-bold">Langkah Selanjutnya:</p>
               <p className="leading-relaxed">
-                Silakan bergabung ke grup WhatsApp kelas bimbingan untuk mendapatkan tautan Zoom resmi dan jadwal temu perdana bersama Mu'allimah. Sistem juga akan mengirimkan pengingat WhatsApp H-1 sebelum kelas dimulai.
+                Silakan bergabung ke grup WhatsApp kelas bimbingan untuk mendapatkan tautan Zoom resmi dan jadwal temu perdana bersama Ustadzah Mu'allimah. Sistem juga akan mengirimkan pengingat WhatsApp H-1 sebelum kelas dimulai.
               </p>
             </div>
 
@@ -969,7 +1075,7 @@ export default function PendaftaranKelasBerbayarPage() {
                 </a>
               ) : (
                 <p className="text-xs text-gray-500 italic">
-                  Link grup WhatsApp akan dikirimkan oleh Mu'allimah / Admin via pesan WhatsApp resmi.
+                  Link grup WhatsApp akan dikirimkan oleh Ustadzah Mu'allimah / Admin via pesan WhatsApp resmi.
                 </p>
               )}
 

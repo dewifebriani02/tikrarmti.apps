@@ -1,3 +1,5 @@
+import { formatMuallimahName } from './roles';
+
 export function calculateEstimatedEndDate(
   startDate?: string | null,
   durationInfo?: string | null
@@ -99,6 +101,8 @@ export function generateFlyerAIPrompt(data: {
     ? `\n- Pra-Syarat Peserta: "${data.student_prerequisites}"`
     : '';
 
+  const teacherFormatted = formatMuallimahName(data.muallimah_name) || 'Ustadzah Muallimah MTI';
+
   return `Create an elegant, premium, modern Islamic course flyer poster for "Markaz Tikrar Indonesia (MTI)".
 Aspect ratio: 4:5 portrait (Instagram feed / WhatsApp story / Canva design).
 Theme & Aesthetic: Deep emerald green (#064e3b), warm gold accents (#d97706, #fef3c7), and pure white typography with subtle geometric Islamic arabesque background textures.
@@ -107,7 +111,7 @@ Key Typography & Hierarchy:
 - Top Badge: "MARKAZ TIKRAR INDONESIA (MTI) • KELAS BERBAYAR RESMI"
 - Headline: "${data.class_name}"
 - Focus Material: "${data.subject_material}"
-- Pengampu / Mu'allimah: "Bersama: Ustadzah ${data.muallimah_name}"
+- Pengampu / Mu'allimah: "Bersama: ${teacherFormatted}"
 - Jadwal Bimbingan: "${data.schedule_day} • ${data.time_start} - ${data.time_end} WIB"${periodLine}${durationLine}${prereqLine}
 - Kuota Peserta: "Eksklusif & Terbatas (${data.max_students} Thalibah)"
 - Investasi Belajar: "Rp ${Number(data.fee_amount).toLocaleString('id-ID')}"

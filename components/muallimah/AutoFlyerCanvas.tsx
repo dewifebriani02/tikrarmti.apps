@@ -4,6 +4,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { Download, Check, Sparkles, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatPaidClassDate } from '@/lib/flyer-prompt';
+import { formatMuallimahName } from '@/lib/roles';
 
 export interface FlyerClassData {
   class_name: string;
@@ -180,7 +181,8 @@ export function AutoFlyerCanvas({ data, className = '' }: AutoFlyerCanvasProps) 
 
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 30px sans-serif';
-    ctx.fillText(`Ustadzah ${data.muallimah_name || 'Muallimah MTI'}`, width / 2, 548);
+    const teacherFormatted = formatMuallimahName(data.muallimah_name) || 'Ustadzah Muallimah MTI';
+    ctx.fillText(teacherFormatted, width / 2, 548);
     ctx.restore();
 
     // Schedule & Details Grid (2 Columns)
@@ -198,40 +200,36 @@ export function AutoFlyerCanvas({ data, className = '' }: AutoFlyerCanvasProps) 
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    ctx.fillStyle = '#6ee7b7';
+    ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 20px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('🗓️ JADWAL & PERIODE', 106, cardY + 38);
+    ctx.fillText('🗓️  Jadwal & Periode', 106, cardY + 40);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 23px sans-serif';
-    const dayText = data.schedule_day || 'Senin & Kamis';
-    ctx.fillText(dayText.length > 26 ? dayText.slice(0, 24) + '...' : dayText, 106, cardY + 78);
-
-    ctx.fillStyle = '#fef3c7';
-    ctx.font = '600 20px sans-serif';
-    ctx.fillText(`Pukul ${data.time_start || '05:30'} - ${data.time_end || '06:30'} WIB`, 106, cardY + 114);
+    ctx.font = '600 21px sans-serif';
+    ctx.fillText(`Hari: ${data.schedule_day}`, 106, cardY + 76);
 
     ctx.fillStyle = '#a7f3d0';
-    ctx.font = 'bold 17px sans-serif';
-    const durText = data.duration_info?.trim()
-      ? `Durasi: ${data.duration_info.trim()}`
-      : 'Ruang Belajar: Zoom Meeting MTI';
-    ctx.fillText(durText.length > 34 ? durText.slice(0, 31) + '...' : durText, 106, cardY + 152);
+    ctx.font = '600 20px sans-serif';
+    ctx.fillText(`⏰ ${data.time_start} - ${data.time_end} WIB`, 106, cardY + 110);
+
+    let offsetLeft = cardY + 144;
+    if (data.duration_info?.trim()) {
+      ctx.fillStyle = '#e0e7ff';
+      ctx.font = '500 17px sans-serif';
+      ctx.fillText(`⏳ Durasi: ${data.duration_info.trim()}`, 106, offsetLeft);
+      offsetLeft += 30;
+    }
 
     if (startShort) {
-      ctx.fillStyle = '#fde68a';
+      ctx.fillStyle = '#fcd34d';
       ctx.font = 'bold 16px sans-serif';
-      const periodLabel = endShort ? `Mulai ${startShort} • Est. ${endShort}` : `Mulai: ${startShort}`;
-      ctx.fillText(periodLabel.length > 36 ? periodLabel.slice(0, 33) + '...' : periodLabel, 106, cardY + 188);
-    } else {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-      ctx.font = '15px sans-serif';
-      ctx.fillText('Live Zoom Meeting Resmi MTI', 106, cardY + 188);
+      const periodText = `📅 Mulai ${startShort}${endShort ? ` s.d. ${endShort}` : ''}`;
+      ctx.fillText(periodText, 106, offsetLeft);
     }
     ctx.restore();
 
-    // Right Card: Kuota & Biaya SPP
+    // Right Card: Kuota & Investasi Infaq
     ctx.save();
     ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
     ctx.beginPath();
@@ -241,108 +239,105 @@ export function AutoFlyerCanvas({ data, className = '' }: AutoFlyerCanvasProps) 
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    ctx.fillStyle = '#fbbf24';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('💎 INFAQ / SPP & KUOTA', width - 80 - cardW + 26, cardY + 38);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 28px sans-serif';
-    const feeFormatted = Number(data.fee_amount || 0).toLocaleString('id-ID');
-    ctx.fillText(`Rp ${feeFormatted}`, width - 80 - cardW + 26, cardY + 86);
-
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 20px sans-serif';
-    ctx.fillText(`Kuota: Terbatas (${data.max_students || 10} Thalibah)`, width - 80 - cardW + 26, cardY + 132);
+    ctx.textAlign = 'left';
+    ctx.fillText('👥  Kuota & Investasi', width - 80 - cardW + 26, cardY + 40);
 
-    ctx.fillStyle = '#a7f3d0';
-    ctx.font = '16px sans-serif';
-    ctx.fillText('Eksklusif & Fokus Bimbingan', width - 80 - cardW + 26, cardY + 174);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '600 20px sans-serif';
+    ctx.fillText(`Maks. ${data.max_students} Thalibah / Kelas`, width - 80 - cardW + 26, cardY + 76);
+
+    ctx.fillStyle = '#34d399';
+    ctx.font = 'bold 28px sans-serif';
+    const feeFormatted = Number(data.fee_amount || 0).toLocaleString('id-ID');
+    ctx.fillText(`Rp ${feeFormatted}`, width - 80 - cardW + 26, cardY + 118);
+
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '15px sans-serif';
+    ctx.fillText('(Infaq SPP / Thalibah)', width - 80 - cardW + 26, cardY + 146);
+
+    if (data.student_prerequisites?.trim()) {
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'italic 14px sans-serif';
+      const prereqPreview = `Pra-syarat: ${data.student_prerequisites.trim()}`;
+      ctx.fillText(
+        prereqPreview.length > 34 ? prereqPreview.slice(0, 31) + '...' : prereqPreview,
+        width - 80 - cardW + 26,
+        cardY + 184
+      );
+    }
     ctx.restore();
 
-    // Prerequisites & Facilities Sections
-    const hasPrereq = Boolean(data.student_prerequisites?.trim());
-    if (hasPrereq) {
-      const prereqY = 836;
-      ctx.save();
-      ctx.fillStyle = 'rgba(251, 191, 36, 0.1)';
-      ctx.beginPath();
-      ctx.roundRect(80, prereqY, width - 160, 92, 18);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.fillStyle = '#fcd34d';
-      ctx.font = 'bold 18px sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText('🎯 PRA-SYARAT THALIBAH:', 110, prereqY + 33);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '500 18px sans-serif';
-      const prereqText = data.student_prerequisites!.trim();
-      ctx.fillText(
-        prereqText.length > 78 ? prereqText.slice(0, 75) + '...' : prereqText,
-        110,
-        prereqY + 67
-      );
-      ctx.restore();
-    }
-
-    const facY = hasPrereq ? 948 : 842;
-    const facH = hasPrereq ? 194 : 265;
+    // Facilities Section Box
     ctx.save();
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
     ctx.beginPath();
-    ctx.roundRect(80, facY, width - 160, facH, 20);
+    ctx.roundRect(80, 840, width - 160, 190, 20);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.25)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    ctx.fillStyle = '#fcd34d';
-    ctx.font = 'bold 21px sans-serif';
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 20px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('✨ FASILITAS & BENEFIT KELAS', width / 2, facY + 38);
+    ctx.fillText('✨  FASILITAS & BENEFIT KELAS  ✨', width / 2, 878);
 
-    const defaultFacs = [
-      '✅ Bimbingan Interaktif Live Zoom Tatap Muka',
-      '✅ Rekaman Video Setiap Sesi (Akses Kapan Saja)',
-      '✅ E-Sertifikat Kelulusan Resmi Markaz Tikrar',
-      '✅ Modul Pembelajaran PDF & Bahan Bacaan Lengkap',
-    ];
-    const userFacs = data.facilities
-      ? data.facilities.split(',').map(f => `✅ ${f.trim()}`).filter(Boolean)
-      : defaultFacs;
+    const rawFacilities = data.facilities
+      ? data.facilities.split(',').map(s => s.trim()).filter(Boolean)
+      : [
+          'Live Interaktif Via Zoom Meeting',
+          'Talaqqi & Bimbingan Makhraj Mendalam',
+          'Rekaman Audio / Video Sesi Belajar',
+          'E-Sertifikat Kelulusan Resmi MTI'
+        ];
 
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#e5e7eb';
     ctx.font = '500 19px sans-serif';
     ctx.textAlign = 'left';
-    const displayedFacs = userFacs.slice(0, hasPrereq ? 3 : 4);
-    displayedFacs.forEach((fac, idx) => {
-      ctx.fillText(fac.length > 68 ? fac.slice(0, 65) + '...' : fac, 120, facY + 80 + idx * 36);
+
+    const col1X = 120;
+    const col2X = 570;
+    rawFacilities.slice(0, 4).forEach((item, idx) => {
+      const posX = idx % 2 === 0 ? col1X : col2X;
+      const posY = 926 + Math.floor(idx / 2) * 44;
+      ctx.fillStyle = '#34d399';
+      ctx.fillText('✓', posX, posY);
+      ctx.fillStyle = '#f3f4f6';
+      ctx.fillText(item.length > 35 ? item.slice(0, 33) + '..' : item, posX + 25, posY);
     });
     ctx.restore();
 
-    // Footer CTA
-    const footerY = 1165;
+    // Footer Call-To-Action Banner
     ctx.save();
-    ctx.fillStyle = '#f59e0b';
+    const footerGrad = ctx.createLinearGradient(80, 1055, width - 80, 1055);
+    footerGrad.addColorStop(0, '#f59e0b');
+    footerGrad.addColorStop(1, '#d97706');
+    ctx.fillStyle = footerGrad;
     ctx.beginPath();
-    ctx.roundRect(140, footerY, width - 280, 72, 36);
+    ctx.roundRect(80, 1055, width - 160, 110, 24);
     ctx.fill();
 
     ctx.fillStyle = '#064e3b';
     ctx.font = 'bold 26px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('DAFTAR SEKARANG • AMANKAN KUOTAMU!', width / 2, footerY + 45);
+    ctx.fillText('PENDAFTARAN RESMI DIBUKA', width / 2, 1098);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 21px monospace';
+    ctx.fillText('https://markaztikrar.id/pendaftaran/kelas-berbayar', width / 2, 1134);
     ctx.restore();
 
-    // Website Link
-    ctx.fillStyle = '#a7f3d0';
-    ctx.font = '500 18px sans-serif';
+    // Bottom Note
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = 'italic 16px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Pendaftaran & Informasi Resmi: markaztikrar.id | Markaz Tikrar Indonesia', width / 2, 1280);
+    ctx.fillText(
+      'Markaz Tikrar Indonesia • Platform Belajar & Mutqin Al-Quran Akhawat • Khusus Akhawat',
+      width / 2,
+      1220
+    );
 
     setIsRendering(false);
   }, [data, startShort, endShort]);
@@ -353,8 +348,7 @@ export function AutoFlyerCanvas({ data, className = '' }: AutoFlyerCanvasProps) 
 
     try {
       const link = document.createElement('a');
-      const safeName = (data.class_name || 'flyer-kelas-mti').toLowerCase().replace(/[^a-z0-9]/g, '-');
-      link.download = `mti-flyer-${safeName}.png`;
+      link.download = `Flyer-${(data.class_name || 'Kelas-Berbayar').replace(/[^a-zA-Z0-9]/g, '-')}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
       toast.success('Alhamdulillah! Flyer berhasil diunduh (PNG kualitas tinggi).');
@@ -371,9 +365,11 @@ export function AutoFlyerCanvas({ data, className = '' }: AutoFlyerCanvasProps) 
       : '';
     const durationLine = data.duration_info?.trim() ? `\nDuration: "${data.duration_info.trim()}"` : '';
     const prereqLine = data.student_prerequisites?.trim() ? `\nPrerequisites: "${data.student_prerequisites.trim()}"` : '';
+    const teacherFormatted = formatMuallimahName(data.muallimah_name) || 'Ustadzah Muallimah MTI';
+
     const promptText = data.flyer_prompt_ai || `Create a luxury Islamic course flyer poster for "Markaz Tikrar Indonesia (MTI)".
 Class: "${data.class_name}"
-Teacher: "Ustadzah ${data.muallimah_name}"
+Teacher: "${teacherFormatted}"
 Material: "${data.subject_material}"
 Schedule: "${data.schedule_day} | ${data.time_start} - ${data.time_end} WIB"${periodLine}${durationLine}${prereqLine}
 Fee: "Rp ${Number(data.fee_amount || 0).toLocaleString('id-ID')}"
@@ -400,6 +396,7 @@ Theme: Deep emerald green (#064e3b), elegant gold (#d97706), modern typography, 
     const prereqBlock = data.student_prerequisites?.trim()
       ? `\n\n🎯 *Pra-Syarat Thalibah:*\n${data.student_prerequisites.trim()}`
       : '';
+    const teacherFormatted = formatMuallimahName(data.muallimah_name) || 'Ustadzah Muallimah MTI';
 
     const waText = `*BISMILLAHIRRAHMANIRRAHIM* 🌸✨
 *MARKAZ TIKRAR INDONESIA (MTI)*
@@ -407,7 +404,7 @@ Menghadirkan Kelas Bimbingan Khusus:
 
 📖 *${data.class_name}*
 📌 *Fokus Materi:* ${data.subject_material}
-🧕 *Pengampu:* Ustadzah ${data.muallimah_name}
+🧕 *Pengampu:* ${teacherFormatted}
 
 🗓️ *Jadwal Bimbingan:* ${data.schedule_day}
 ⏰ *Waktu:* ${data.time_start} - ${data.time_end} WIB${periodBlock}${durationBlock}
@@ -450,32 +447,27 @@ Barakallahu fiikunna. 🌿`;
       <div className="w-full max-w-[420px] grid grid-cols-1 sm:grid-cols-3 gap-2">
         <button
           onClick={handleDownloadPNG}
-          type="button"
-          className="flex items-center justify-center gap-1.5 px-3 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-sm transition-all active:scale-95"
-          title="Unduh file gambar flyer PNG"
+          disabled={isRendering}
+          className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition-colors disabled:opacity-50"
         >
-          <Download className="w-4 h-4 text-emerald-200" />
+          <Download className="w-4 h-4" />
           <span>Unduh PNG</span>
         </button>
 
         <button
           onClick={handleCopyAIPrompt}
-          type="button"
-          className="flex items-center justify-center gap-1.5 px-3 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all active:scale-95"
-          title="Salin Prompt untuk ChatGPT / DALL-E / Canva"
+          className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition-colors"
         >
-          {copiedPrompt ? <Check className="w-4 h-4 text-emerald-300" /> : <Sparkles className="w-4 h-4 text-amber-200" />}
-          <span>{copiedPrompt ? 'Tersalin!' : 'Prompt AI'}</span>
+          {copiedPrompt ? <Check className="w-4 h-4 text-emerald-300" /> : <Sparkles className="w-4 h-4 text-amber-300" />}
+          <span>Salin AI</span>
         </button>
 
         <button
           onClick={handleCopyWABroadcast}
-          type="button"
-          className="flex items-center justify-center gap-1.5 px-3 py-2.5 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-bold shadow-sm transition-all active:scale-95"
-          title="Salin format pengumuman untuk WhatsApp"
+          className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-md transition-colors"
         >
-          {copiedWA ? <Check className="w-4 h-4 text-teal-300" /> : <MessageCircle className="w-4 h-4 text-teal-200" />}
-          <span>{copiedWA ? 'Tersalin!' : 'Format WA'}</span>
+          {copiedWA ? <Check className="w-4 h-4 text-emerald-300" /> : <MessageCircle className="w-4 h-4" />}
+          <span>Teks WA</span>
         </button>
       </div>
     </div>

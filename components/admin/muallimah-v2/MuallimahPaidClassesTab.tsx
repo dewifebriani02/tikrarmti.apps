@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { AutoFlyerCanvas } from '@/components/muallimah/AutoFlyerCanvas';
 import { formatPaidClassDate } from '@/lib/flyer-prompt';
+import { formatMuallimahName } from '@/lib/roles';
 import { toast } from 'sonner';
 
 export function MuallimahPaidClassesTab() {
@@ -113,7 +114,9 @@ export function MuallimahPaidClassesTab() {
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchName = c.class_name?.toLowerCase().includes(q);
-      const matchMuallimah = c.muallimah?.full_name?.toLowerCase().includes(q);
+      const rawM = c.muallimah?.full_name?.toLowerCase() || '';
+      const fmtM = formatMuallimahName(c.muallimah?.full_name).toLowerCase();
+      const matchMuallimah = rawM.includes(q) || fmtM.includes(q);
       const matchMaterial = c.subject_material?.toLowerCase().includes(q);
       return matchName || matchMuallimah || matchMaterial;
     }
@@ -281,7 +284,7 @@ export function MuallimahPaidClassesTab() {
                       {/* Mu'allimah */}
                       <td className="py-4 px-4 font-medium">
                         <div className="font-bold text-gray-900 text-sm">
-                          {item.muallimah?.full_name || 'Muallimah'}
+                          {formatMuallimahName(item.muallimah?.full_name) || 'Ustadzah Muallimah'}
                         </div>
                         <div className="text-gray-500 text-[11px] flex items-center gap-1 mt-0.5">
                           <span>WA: {item.muallimah?.whatsapp || '-'}</span>
@@ -463,7 +466,7 @@ export function MuallimahPaidClassesTab() {
               </div>
               <div>
                 <span className="font-bold text-gray-700">Mu'allimah:</span>{' '}
-                {selectedClass.muallimah?.full_name}
+                {formatMuallimahName(selectedClass.muallimah?.full_name) || 'Ustadzah Muallimah'}
               </div>
               <div>
                 <span className="font-bold text-gray-700">Jadwal:</span> {selectedClass.schedule_day} (
@@ -562,7 +565,7 @@ export function MuallimahPaidClassesTab() {
             <AutoFlyerCanvas
               data={{
                 class_name: viewingFlyerClass.class_name,
-                muallimah_name: viewingFlyerClass.muallimah?.full_name || 'Muallimah MTI',
+                muallimah_name: formatMuallimahName(viewingFlyerClass.muallimah?.full_name) || 'Ustadzah Muallimah MTI',
                 subject_material: viewingFlyerClass.subject_material,
                 schedule_day: viewingFlyerClass.schedule_day,
                 time_start: viewingFlyerClass.time_start,

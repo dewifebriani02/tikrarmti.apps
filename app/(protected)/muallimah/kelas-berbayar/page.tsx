@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
-import { canManagePaidClasses } from '@/lib/roles';
+import { canManagePaidClasses, formatMuallimahName } from '@/lib/roles';
 import { MuallimahPaidClassModal } from '@/components/muallimah/MuallimahPaidClassModal';
 import { AutoFlyerCanvas } from '@/components/muallimah/AutoFlyerCanvas';
 import { formatPaidClassDate } from '@/lib/flyer-prompt';
@@ -133,7 +133,7 @@ export default function MuallimahPaidClassesPage() {
   const pendingClasses = classes.filter(c => c.status === 'pending').length;
   const rejectedClasses = classes.filter(c => c.status === 'rejected').length;
 
-  const muallimahDisplayName = user?.full_name || (user as any)?.user_metadata?.name || 'Muallimah MTI';
+  const muallimahDisplayName = formatMuallimahName(user?.full_name || (user as any)?.user_metadata?.name) || 'Ustadzah Muallimah MTI';
 
   return (
     <div className="min-h-screen bg-gray-50/50 pb-20">
@@ -482,7 +482,7 @@ export default function MuallimahPaidClassesPage() {
               data={{
                 class_name: viewingFlyerClass.class_name,
                 muallimah_name:
-                  viewingFlyerClass.muallimah?.full_name || muallimahDisplayName,
+                  formatMuallimahName(viewingFlyerClass.muallimah?.full_name || muallimahDisplayName) || 'Ustadzah Muallimah MTI',
                 subject_material: viewingFlyerClass.subject_material,
                 schedule_day: viewingFlyerClass.schedule_day,
                 time_start: viewingFlyerClass.time_start,
