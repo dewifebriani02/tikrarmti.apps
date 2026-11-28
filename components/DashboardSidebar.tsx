@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { 
   X, BookOpen, GraduationCap, Users, LogOut, ChevronLeft, ChevronRight, Eye,
   LayoutGrid, ClipboardList, FileText, UserCheck, BarChart3, Calendar, Shield, Settings,
-  MessageSquare, HeartHandshake, HelpCircle, Award, ArrowRightLeft, Video, Database, RotateCcw, Sparkles, Landmark, Flame, Globe
+  MessageSquare, HeartHandshake, HelpCircle, Award, ArrowRightLeft, Video, Database, RotateCcw, Sparkles, Landmark, Flame, Globe, Bot
 } from 'lucide-react';
 import { ROLE_RANKS, canManagePaidClasses, hasRequiredRank, isStaff } from '@/lib/roles';
 import { useAuth } from '@/hooks/useAuth';
@@ -201,6 +201,11 @@ export default function DashboardSidebar({ isOpen = false, onClose }: UniversalS
         href: '/admin/whatsapp',
         label: 'WhatsApp Inbox & Broadcast',
         icon: <MessageSquare className="h-5 w-5 text-emerald-600" />,
+      });
+      baseItems.push({
+        href: '/admin/dev-tickets',
+        label: 'Request Fitur & Tiket AI',
+        icon: <Bot className="h-5 w-5 text-indigo-600" />,
       });
       baseItems.push({
         href: '/admin/pengaturan/faq',

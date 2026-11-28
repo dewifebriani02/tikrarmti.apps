@@ -274,6 +274,45 @@ export async function submitTikrarRegistrationImpl(
         status: 'success_update',
       };
     } else {
+      // Auto-prevent duplicate: check if already registered in this batch
+      const { data: duplicateCheck } = await supabase
+        .from('pendaftaran_tikrar_tahfidz')
+        .select('id')
+        .eq('batch_id', batch.id)
+        .eq('user_id', authUser.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (duplicateCheck?.id) {
+        const updateResult = await supabase
+          .from('pendaftaran_tikrar_tahfidz')
+          .update({ ...submitData, updated_at: new Date().toISOString() })
+          .eq('id', duplicateCheck.id)
+          .eq('user_id', authUser.id);
+
+        if (updateResult.error) {
+          return {
+            success: false,
+            statusCode: 400,
+            error: `Gagal memperbarui data pendaftaran: ${updateResult.error.message}`,
+          };
+        }
+
+        try {
+          revalidatePath('/dashboard');
+          revalidatePath('/pendaftaran');
+          revalidatePath('/pendaftaran/tikrar-tahfidz');
+          revalidatePath('/seleksi/rekam-suara');
+        } catch {}
+
+        return {
+          success: true,
+          message: 'Alhamdulillah! Data pendaftaran Anda berhasil diperbarui!',
+          status: 'success_update',
+        };
+      }
+
       const result = await supabase
         .from('pendaftaran_tikrar_tahfidz')
         .insert(submitData);
@@ -452,6 +491,44 @@ export async function submitPraTikrarRegistrationImpl(
         status: 'success_update',
       };
     } else {
+      // Auto-prevent duplicate: check if already registered in this batch
+      const { data: duplicateCheck } = await supabase
+        .from('pendaftaran_tikrar_tahfidz')
+        .select('id')
+        .eq('batch_id', batch.id)
+        .eq('user_id', authUser.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (duplicateCheck?.id) {
+        const updateResult = await supabase
+          .from('pendaftaran_tikrar_tahfidz')
+          .update({ ...submitData, updated_at: new Date().toISOString() })
+          .eq('id', duplicateCheck.id)
+          .eq('user_id', authUser.id);
+
+        if (updateResult.error) {
+          return {
+            success: false,
+            statusCode: 400,
+            error: `Gagal memperbarui data pendaftaran: ${updateResult.error.message}`,
+          };
+        }
+
+        try {
+          revalidatePath('/dashboard');
+          revalidatePath('/pendaftaran');
+          revalidatePath('/pendaftaran/pra-tikrar');
+        } catch {}
+
+        return {
+          success: true,
+          message: 'Alhamdulillah! Data pendaftaran Pra-Tikrar Anda berhasil diperbarui!',
+          status: 'success_update',
+        };
+      }
+
       const result = await supabase
         .from('pendaftaran_tikrar_tahfidz')
         .insert(submitData);
