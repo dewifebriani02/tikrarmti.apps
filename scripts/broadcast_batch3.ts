@@ -67,7 +67,7 @@ Nomor ini akan digunakan untuk menyampaikan informasi penting kegiatan thalibah,
 *Markaz Tikrar Indonesia*
 (Agar tautan dan notifikasi penting tidak tertandai sebagai spam dan dapat Ukhti terima dengan lancar).
 
-*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*
+*(Pesan otomatis dari sistem)*
 
 Terima kasih atas perhatian dan kerja samanya. Semoga Allah memudahkan ikhtiar muroja'ah serta hafalan Al-Qur'an kita. Aamiin.
 

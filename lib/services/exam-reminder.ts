@@ -254,7 +254,7 @@ https://markaztikrar.id/ujian
 2. Pastikan koneksi internet stabil sebelum menekan tombol *Mulai Ujian*.
 3. Harap menyelesaikan dan mengirim (*submit*) jawaban sebelum batas akhir penutupan ujian di atas.
 
-*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*
+*(Pesan otomatis dari sistem)*
 
 Semoga Allah Ta'ala senantiasa memberikan kemudahan, ketenangan, dan keberkahan bagi Ukhti dalam menyelesaikan Ujian Akhir. Aamiin.
 
@@ -295,7 +295,7 @@ Kami dari Tim Akademik Markaz Tikrar Indonesia mengingatkan bahwa berdasarkan da
 
 Mohon segera meluangkan waktu untuk mengerjakan dan mengirim (*submit*) Ujian Akhir Tulisan sebelum sesi ujian ditutup otomatis oleh sistem.
 
-*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*
+*(Pesan otomatis dari sistem)*
 
 Semoga Allah Ta'ala memudahkan dan memberkahi ujian Ukhti. Aamiin.
 
@@ -349,7 +349,7 @@ Baarakallahu fiik. Kami menginformasikan pengingat resmi bahwa jadwal Ujian Akhi
 3. Berada di tempat yang tenang, kondusif, dan berpakaian rapi syar'i untuk tasmi' hafalan.
 4. Siapkan mushaf di dekat Ukhti (hanya dibuka jika diarahkan oleh penguji).
 
-*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*
+*(Pesan otomatis dari sistem)*
 
 Semoga Allah Ta'ala senantiasa memudahkan, memberkahi, dan mengokohkan hafalan Al-Qur'an Ukhti saat ujian lisan besok. Aamiin.
 

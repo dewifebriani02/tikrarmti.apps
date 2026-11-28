@@ -120,25 +120,25 @@ const INDIVIDUAL_TEMPLATES = [
     id: 'test',
     label: 'Uji Coba Integrasi',
     body: (name: string) => 
-      `Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\nYkh. Ukhti ${name || 'Thalibah'},\n\nIni adalah pesan konfirmasi bahwa nomor WhatsApp resmi Markaz Tikrar Indonesia (MTI) telah terhubung aktif.\n\nMohon simpan (*save*) nomor ini di kontak handphone Ukhti agar seluruh informasi penting dan notifikasi dari sistem MTI dapat diterima dengan lancar.\n\n*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*\n\nJazakillahu khairan.\nWassalamu'alaikum Warahmatullahi Wabarakatuh.\n━━━━━━━━━━━━━━\nTim Administrasi Markaz Tikrar Indonesia\n🌐 https://markaztikrar.id`,
+      `Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\nYkh. Ukhti ${name || 'Thalibah'},\n\nIni adalah pesan konfirmasi bahwa nomor WhatsApp resmi Markaz Tikrar Indonesia (MTI) telah terhubung aktif.\n\nMohon simpan (*save*) nomor ini di kontak handphone Ukhti agar seluruh informasi penting dan notifikasi dari sistem MTI dapat diterima dengan lancar.\n\n*(Pesan otomatis dari sistem)*\n\nJazakillahu khairan.\nWassalamu'alaikum Warahmatullahi Wabarakatuh.\n━━━━━━━━━━━━━━\nTim Administrasi Markaz Tikrar Indonesia\n🌐 https://markaztikrar.id`,
   },
   {
     id: 'kelulusan_cbt',
     label: 'Kelulusan Ujian CBT & Daftar Ulang',
     body: (name: string) => 
-      `Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\nYkh. Ukhti ${name || 'Thalibah'},\n\nAlhamdulillah, selamat atas kelulusan seleksi Ujian CBT Markaz Tikrar Indonesia (MTI)!\n\nSilakan segera mengakses dashboard MTI untuk menyelesaikan proses Akad & Daftar Ulang:\n🔗 https://markaztikrar.id/daftar-ulang\n\n*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*\n\nJazakillahu khairan.\nWassalamu'alaikum Warahmatullahi Wabarakatuh.\n━━━━━━━━━━━━━━\nTim Administrasi Markaz Tikrar Indonesia\n🌐 https://markaztikrar.id`,
+      `Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\nYkh. Ukhti ${name || 'Thalibah'},\n\nAlhamdulillah, selamat atas kelulusan seleksi Ujian CBT Markaz Tikrar Indonesia (MTI)!\n\nSilakan segera mengakses dashboard MTI untuk menyelesaikan proses Akad & Daftar Ulang:\n🔗 https://markaztikrar.id/daftar-ulang\n\n*(Pesan otomatis dari sistem)*\n\nJazakillahu khairan.\nWassalamu'alaikum Warahmatullahi Wabarakatuh.\n━━━━━━━━━━━━━━\nTim Administrasi Markaz Tikrar Indonesia\n🌐 https://markaztikrar.id`,
   },
   {
     id: 'reminder_halaqah',
     label: 'Pengingat Jadwal Halaqah',
     body: (name: string) => 
-      `Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\nYkh. Ukhti ${name || 'Thalibah'},\n\nPengingat Halaqah Tikrar:\nHalaqah bimbingan akan dimulai dalam 30 menit. Mohon mempersiapkan mushaf dan hadir tepat waktu di ruang temu halaqah:\n🔗 https://markaztikrar.id/halaqah\n\nSemoga Allah memudahkan muroja'ah kita hari ini. Aamiin.\n\n*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*\n\nJazakillahu khairan.\nWassalamu'alaikum Warahmatullahi Wabarakatuh.\n━━━━━━━━━━━━━━\nTim Akademik Markaz Tikrar Indonesia\n🌐 https://markaztikrar.id`,
+      `Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\nYkh. Ukhti ${name || 'Thalibah'},\n\nPengingat Halaqah Tikrar:\nHalaqah bimbingan akan dimulai dalam 30 menit. Mohon mempersiapkan mushaf dan hadir tepat waktu di ruang temu halaqah:\n🔗 https://markaztikrar.id/halaqah\n\nSemoga Allah memudahkan muroja'ah kita hari ini. Aamiin.\n\n*(Pesan otomatis dari sistem)*\n\nJazakillahu khairan.\nWassalamu'alaikum Warahmatullahi Wabarakatuh.\n━━━━━━━━━━━━━━\nTim Akademik Markaz Tikrar Indonesia\n🌐 https://markaztikrar.id`,
   },
   {
     id: 'sp_jurnal',
     label: 'Peringatan Evaluasi Jurnal Harian',
     body: (name: string) => 
-      `Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\nYkh. Ukhti ${name || 'Thalibah'},\n\nPemberitahuan Administrasi Akademik MTI:\nBerdasarkan evaluasi sistem, tercatat Ukhti belum melengkapi pengisian Jurnal Harian Tikrar. Mohon segera mengisi jurnal dan konfirmasi ke Musyrifah pendamping sebelum batas waktu evaluasi berakhir.\n\nTautan Jurnal:\n🔗 https://markaztikrar.id/jurnal-harian\n\n*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*\n\nJazakillahu khairan.\nWassalamu'alaikum Warahmatullahi Wabarakatuh.\n━━━━━━━━━━━━━━\nTim Akademik Markaz Tikrar Indonesia\n🌐 https://markaztikrar.id`,
+      `Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\nYkh. Ukhti ${name || 'Thalibah'},\n\nPemberitahuan Administrasi Akademik MTI:\nBerdasarkan evaluasi sistem, tercatat Ukhti belum melengkapi pengisian Jurnal Harian Tikrar. Mohon segera mengisi jurnal dan konfirmasi ke Musyrifah pendamping sebelum batas waktu evaluasi berakhir.\n\nTautan Jurnal:\n🔗 https://markaztikrar.id/jurnal-harian\n\n*(Pesan otomatis dari sistem)*\n\nJazakillahu khairan.\nWassalamu'alaikum Warahmatullahi Wabarakatuh.\n━━━━━━━━━━━━━━\nTim Akademik Markaz Tikrar Indonesia\n🌐 https://markaztikrar.id`,
     },
   {
     id: 'undangan_tarteel',
@@ -150,25 +150,25 @@ const INDIVIDUAL_TEMPLATES = [
     id: 'pembukaan_ujian_tulisan',
     label: 'Notifikasi Pembukaan & Batas Akhir Ujian Tulisan',
     body: (name: string) =>
-      `Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\nYkh. Ukhti *${name || 'Thalibah'}*,\n\nBaarakallahu fiik. Kami menginformasikan bahwa *Ujian Akhir Tulisan (CBT Pilihan Ganda)* pada program *Tikrar Tahfidz MTI Batch 3* telah resmi *DIBUKA*:\n\n📌 *JADWAL & BATAS AKHIR UJIAN TULISAN:*\n• *Dibuka Mulai:* Sabtu, 28 November 2026 pukul 00:00 WIB\n• *Batas Akhir Pengerjaan (Tutup):* Sabtu, 5 Desember 2026 pukul 00:00 WIB\n• *Jumlah Soal & Durasi:* 50 Soal Pilihan Ganda (Maks. 60 Menit)\n\n🔗 *Akses Portal Ujian Akhir CBT:*\nhttps://markaztikrar.id/ujian\n\n📌 *PETUNJUK PENGERJAAN UJIAN TULISAN:*\n1. Ujian tulisan wajib dikerjakan secara mandiri dan *closed-book* (tanpa membuka mushaf).\n2. Pastikan koneksi internet stabil sebelum menekan tombol *Mulai Ujian*.\n3. Harap menyelesaikan dan mengirim (*submit*) jawaban sebelum batas akhir penutupan ujian di atas.\n\n*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*\n\nSemoga Allah Ta'ala senantiasa memberikan kemudahan, ketenangan, dan keberkahan bagi Ukhti dalam menyelesaikan Ujian Akhir. Aamiin.\n\nJazakillahu khairan.\nWassalamu'alaikum Warahmatullahi Wabarakatuh.\n━━━━━━━━━━━━━━\nTim Akademik Markaz Tikrar Indonesia\n🌐 https://markaztikrar.id`,
+      `Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\nYkh. Ukhti *${name || 'Thalibah'}*,\n\nBaarakallahu fiik. Kami menginformasikan bahwa *Ujian Akhir Tulisan (CBT Pilihan Ganda)* pada program *Tikrar Tahfidz MTI Batch 3* telah resmi *DIBUKA*:\n\n📌 *JADWAL & BATAS AKHIR UJIAN TULISAN:*\n• *Dibuka Mulai:* Sabtu, 28 November 2026 pukul 00:00 WIB\n• *Batas Akhir Pengerjaan (Tutup):* Sabtu, 5 Desember 2026 pukul 00:00 WIB\n• *Jumlah Soal & Durasi:* 50 Soal Pilihan Ganda (Maks. 60 Menit)\n\n🔗 *Akses Portal Ujian Akhir CBT:*\nhttps://markaztikrar.id/ujian\n\n📌 *PETUNJUK PENGERJAAN UJIAN TULISAN:*\n1. Ujian tulisan wajib dikerjakan secara mandiri dan *closed-book* (tanpa membuka mushaf).\n2. Pastikan koneksi internet stabil sebelum menekan tombol *Mulai Ujian*.\n3. Harap menyelesaikan dan mengirim (*submit*) jawaban sebelum batas akhir penutupan ujian di atas.\n\n*(Pesan otomatis dari sistem)*\n\nSemoga Allah Ta'ala senantiasa memberikan kemudahan, ketenangan, dan keberkahan bagi Ukhti dalam menyelesaikan Ujian Akhir. Aamiin.\n\nJazakillahu khairan.\nWassalamu'alaikum Warahmatullahi Wabarakatuh.\n━━━━━━━━━━━━━━\nTim Akademik Markaz Tikrar Indonesia\n🌐 https://markaztikrar.id`,
   },
   {
     id: 'batas_akhir_ujian_tulisan',
     label: 'Pengingat Batas Akhir Ujian Tulisan (Belum Ujian)',
     body: (name: string) =>
-      `Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\nYkh. Ukhti *${name || 'Thalibah'}*,\n\nSemoga Ukhti senantiasa dalam lindungan dan kemudahan dari Allah Ta'ala.\n\nKami dari Tim Akademik Markaz Tikrar Indonesia mengingatkan bahwa berdasarkan data sistem, Ukhti tercatat *belum menyelesaikan Ujian Akhir Tulisan (CBT)* untuk program *Tikrar Tahfidz MTI Batch 3*.\n\n⏰ *BATAS AKHIR PENGERJAAN UJIAN TULISAN:*\n• *Ditutup pada:* *Sabtu, 5 Desember 2026 pukul 00:00 WIB*\n• *Tautan Ujian CBT:* 🔗 https://markaztikrar.id/ujian\n\nMohon segera meluangkan waktu untuk mengerjakan dan mengirim (*submit*) Ujian Akhir Tulisan sebelum sesi ujian ditutup otomatis oleh sistem.\n\n*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*\n\nSemoga Allah Ta'ala memudahkan dan memberkahi ujian Ukhti. Aamiin.\n\nJazakillahu khairan.\nWassalamu'alaikum Warahmatullahi Wabarakatuh.\n━━━━━━━━━━━━━━\nTim Akademik Markaz Tikrar Indonesia\n🌐 https://markaztikrar.id`,
+      `Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\nYkh. Ukhti *${name || 'Thalibah'}*,\n\nSemoga Ukhti senantiasa dalam lindungan dan kemudahan dari Allah Ta'ala.\n\nKami dari Tim Akademik Markaz Tikrar Indonesia mengingatkan bahwa berdasarkan data sistem, Ukhti tercatat *belum menyelesaikan Ujian Akhir Tulisan (CBT)* untuk program *Tikrar Tahfidz MTI Batch 3*.\n\n⏰ *BATAS AKHIR PENGERJAAN UJIAN TULISAN:*\n• *Ditutup pada:* *Sabtu, 5 Desember 2026 pukul 00:00 WIB*\n• *Tautan Ujian CBT:* 🔗 https://markaztikrar.id/ujian\n\nMohon segera meluangkan waktu untuk mengerjakan dan mengirim (*submit*) Ujian Akhir Tulisan sebelum sesi ujian ditutup otomatis oleh sistem.\n\n*(Pesan otomatis dari sistem)*\n\nSemoga Allah Ta'ala memudahkan dan memberkahi ujian Ukhti. Aamiin.\n\nJazakillahu khairan.\nWassalamu'alaikum Warahmatullahi Wabarakatuh.\n━━━━━━━━━━━━━━\nTim Akademik Markaz Tikrar Indonesia\n🌐 https://markaztikrar.id`,
   },
   {
     id: 'reminder_testimoni_batch4',
     label: 'Pengingat Testimoni (Maks. Tgl 30 bagi Pendaftar Batch 4)',
     body: (name: string) =>
-      `Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\nYkh. Ukhti *${name || 'Thalibah'}*,\n\nSemoga hafalan dan muroja'ah Al-Qur'an Ukhti senantiasa diberkahi dan dimudahkan oleh Allah Ta'ala.\n\nKami dari Tim Administrasi & Akademik Markaz Tikrar Indonesia menginformasikan bahwa berdasarkan data sistem, Ukhti tercatat *belum mengirimkan testimoni* pembelajaran di MTI.\n\n📌 *BATAS AKHIR PENGISIAN TESTIMONI:*\n• Bagi Ukhti yang ingin mendaftar / melanjutkan ke *Tikrar Tahfidz MTI Batch 4*, pengisian testimoni wajib diselesaikan *paling lambat tanggal 30 November 2026*.\n• Testimoni dapat diisi langsung melalui menu *Perjalanan Saya* pada tautan berikut:\n\n🔗 *Tautan Pengisian Testimoni:*\nhttps://markaztikrar.id/perjalanan-saya\n\n*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*\n\nJazakillahu khairan atas partisipasi, kesan, dan masukan berharga dari Ukhti untuk kemajuan Markaz Tikrar Indonesia.\nWassalamu'alaikum Warahmatullahi Wabarakatuh.\n━━━━━━━━━━━━━━\nTim Administrasi & Akademik Markaz Tikrar Indonesia\n🌐 https://markaztikrar.id`,
+      `Assalamu'alaikum Warahmatullahi Wabarakatuh.\n\nYkh. Ukhti *${name || 'Thalibah'}*,\n\nSemoga hafalan dan muroja'ah Al-Qur'an Ukhti senantiasa diberkahi dan dimudahkan oleh Allah Ta'ala.\n\nKami dari Tim Administrasi & Akademik Markaz Tikrar Indonesia menginformasikan bahwa berdasarkan data sistem, Ukhti tercatat *belum mengirimkan testimoni* pembelajaran di MTI.\n\n📌 *BATAS AKHIR PENGISIAN TESTIMONI:*\n• Bagi Ukhti yang ingin mendaftar / melanjutkan ke *Tikrar Tahfidz MTI Batch 4*, pengisian testimoni wajib diselesaikan *paling lambat tanggal 30 November 2026*.\n• Testimoni dapat diisi langsung melalui menu *Perjalanan Saya* pada tautan berikut:\n\n🔗 *Tautan Pengisian Testimoni:*\nhttps://markaztikrar.id/perjalanan-saya\n\n*(Pesan otomatis dari sistem)*\n\nJazakillahu khairan atas partisipasi, kesan, dan masukan berharga dari Ukhti untuk kemajuan Markaz Tikrar Indonesia.\nWassalamu'alaikum Warahmatullahi Wabarakatuh.\n━━━━━━━━━━━━━━\nTim Administrasi & Akademik Markaz Tikrar Indonesia\n🌐 https://markaztikrar.id`,
   },
   {
     id: 'reminder_sore_murojaah_40x',
     label: 'Pengingat Sore Murojaah 40x (Target 2 Putaran)',
     body: (name: string) =>
-      `Assalamu'alaikum Warahmatullahi Wabarakatuh Ukhti *${name || 'Thalibah'}* 🌸\n\n*Pengingat Sore Murojaah 40x MTI*\n\nMengingatkan kembali komitmen harian murojaah sore ini:\n• Target Harian: *2 Putaran/Hari*\n• Luangkan waktu sore menjelang maghrib untuk menuntaskan setoran hari ini agar hutang putaran tidak menumpuk.\n\n🔗 Catat putaran murojaah Ukhti di:\nhttps://markaztikrar.id/murojaah\n\nSemangat menjaga Al-Qur'an lillah! 💪🌿\n*(Mohon tidak membalas pesan otomatis ini)*`,
+      `Assalamu'alaikum Warahmatullahi Wabarakatuh Ukhti *${name || 'Thalibah'}* 🌸\n\n*Pengingat Sore Murojaah 40x MTI*\n\nMengingatkan kembali komitmen harian murojaah sore ini:\n• Target Harian: *2 Putaran/Hari*\n• Luangkan waktu sore menjelang maghrib untuk menuntaskan setoran hari ini agar hutang putaran tidak menumpuk.\n\n🔗 Catat putaran murojaah Ukhti di:\nhttps://markaztikrar.id/murojaah\n\nSemangat menjaga Al-Qur'an lillah! 💪🌿\n*(Pesan otomatis dari sistem)*`,
   },
 ];
 
@@ -196,7 +196,7 @@ https://markaztikrar.id/ujian
 2. Pastikan koneksi internet stabil sebelum menekan tombol *Mulai Ujian*.
 3. Harap menyelesaikan dan mengirim (*submit*) jawaban sebelum batas akhir penutupan ujian di atas.
 
-*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*
+*(Pesan otomatis dari sistem)*
 
 Semoga Allah Ta'ala senantiasa memberikan kemudahan, ketenangan, dan keberkahan bagi Ukhti dalam menyelesaikan Ujian Akhir. Aamiin.
 
@@ -224,7 +224,7 @@ Kami dari Tim Akademik Markaz Tikrar Indonesia mengingatkan bahwa berdasarkan da
 
 Mohon segera meluangkan waktu untuk mengerjakan dan mengirim (*submit*) Ujian Akhir Tulisan sebelum sesi ujian ditutup otomatis oleh sistem.
 
-*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*
+*(Pesan otomatis dari sistem)*
 
 Semoga Allah Ta'ala memudahkan dan memberkahi ujian Ukhti. Aamiin.
 
@@ -253,7 +253,7 @@ Kami dari Tim Administrasi & Akademik Markaz Tikrar Indonesia menginformasikan b
 🔗 *Tautan Pengisian Testimoni:*
 https://markaztikrar.id/perjalanan-saya
 
-*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*
+*(Pesan otomatis dari sistem)*
 
 Jazakillahu khairan atas partisipasi, kesan, dan masukan berharga dari Ukhti untuk kemajuan Markaz Tikrar Indonesia.
 Wassalamu'alaikum Warahmatullahi Wabarakatuh.
@@ -286,7 +286,7 @@ Banyak thalibah yang keliru mengisi laporan harian Pekan Muraja'ah di modul "Mur
 
 Bagi Ukhti yang kemarin sempat mengisi di modul Muraja'ah 40x, mohon untuk segera menginputkan kembali setoran hariannya di lembar *Jurnal Harian (Pekan Muraja'ah)* pada tautan di atas.
 
-*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*
+*(Pesan otomatis dari sistem)*
 
 Jazakillahu khairan.
 Wassalamu'alaikum Warahmatullahi Wabarakatuh.
@@ -316,7 +316,7 @@ Nomor ini akan digunakan untuk menyampaikan informasi penting kegiatan thalibah,
 *Markaz Tikrar Indonesia*
 (Agar tautan dan notifikasi penting tidak tertandai sebagai spam dan dapat Ukhti terima dengan lancar).
 
-*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*
+*(Pesan otomatis dari sistem)*
 
 Terima kasih atas perhatian dan kerja samanya. Semoga Allah memudahkan ikhtiar muroja'ah serta hafalan Al-Qur'an kita. Aamiin.
 
@@ -338,7 +338,7 @@ Semoga hafalan dan muroja'ah Juz *{juz}* Ukhti senantiasa dimudahkan oleh Allah 
 Mengingatkan kembali seluruh thalibah aktif MTI untuk melengkapi pengisian Jurnal Harian Tikrar pekan ini sebelum evaluasi mingguan ditutup oleh Musyrifah:
 🔗 https://markaztikrar.id/jurnal-harian
 
-*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*
+*(Pesan otomatis dari sistem)*
 
 Jazakillahu khairan atas kedisiplinan dan semangat Ukhti dalam menjaga Al-Qur'an.
 Wassalamu'alaikum Warahmatullahi Wabarakatuh.

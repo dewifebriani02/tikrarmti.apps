@@ -158,7 +158,7 @@ Baarakallahu fiik. Kami mengingatkan bahwa *Kelas Berbayar Resmi Markaz Tikrar I
 2. Siapkan mushaf, alat tulis/catatan, serta koneksi internet yang stabil 10 menit sebelum kelas dimulai.
 3. Niatkan ikhlas lillahita'ala dalam menuntut ilmu Al-Qur'an.
 
-*(Mohon tidak membalas pesan ini karena dikirim secara otomatis oleh sistem).*
+*(Pesan otomatis dari sistem)*
 
 Semoga Allah Ta'ala senantiasa memberkahi waktu, melapangkan pemahaman, dan mempermudah perjalanan belajar Ukhti hingga tuntas. Aamiin.
 
