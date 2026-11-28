@@ -58,6 +58,7 @@ const MUALLIMAH_FIELD_LABELS: Record<string, string> = {
   examined_juz: 'Juz yang Pernah Diuji',
   certified_juz: 'Juz Bersertifikat',
   age: 'Usia',
+  preferred_pratikrar_methods: 'Pilihan Metode Pra-Tikrar',
 };
 
 export async function submitTikrarRegistrationImpl(
@@ -557,6 +558,7 @@ export async function submitMuallimahRegistrationImpl(
       memorized_juz: Array.isArray(formData.memorized_juz) ? formData.memorized_juz.join(', ') : null,
       examined_juz: Array.isArray(formData.examined_juz) ? formData.examined_juz.join(', ') : null,
       certified_juz: Array.isArray(formData.certified_juz) ? formData.certified_juz.join(', ') : null,
+      preferred_pratikrar_methods: Array.isArray(formData.preferred_pratikrar_methods) ? formData.preferred_pratikrar_methods.join(', ') : (formData.preferred_pratikrar_methods || null),
       age: formData.age || null,
       batch_id: batchId,
     };
@@ -600,7 +602,8 @@ export async function submitMuallimahRegistrationImpl(
     const akadData = {
       user_id: authUser.id,
       batch_id: batchId,
-      preferred_juz: Array.isArray(formData.preferred_juz) ? formData.preferred_juz.join(', ') : null,
+      preferred_juz: formData.class_tikrar ? (Array.isArray(formData.preferred_juz) ? formData.preferred_juz.join(', ') : (formData.preferred_juz || null)) : null,
+      preferred_pratikrar_methods: formData.class_pratikrar ? (Array.isArray(formData.preferred_pratikrar_methods) ? formData.preferred_pratikrar_methods.join(', ') : (formData.preferred_pratikrar_methods || null)) : null,
       class_type: classTypesSelected.join(', ') || 'tikrar_tahfidz',
       paid_class_scheme: existingAkad?.paid_class_scheme || 'none',
       preferred_max_thalibah: formData.preferred_max_thalibah || 10,

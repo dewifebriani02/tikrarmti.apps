@@ -52,7 +52,8 @@ type MuallimahFormData = {
   age?: number;
   
   // Akad Data (Batch-specific)
-  preferred_juz: string[]; 
+  preferred_juz: string[];
+  preferred_pratikrar_methods: string[];
   class_tikrar: boolean;
   class_pratikrar: boolean;
   preferred_max_thalibah?: number;
@@ -92,6 +93,27 @@ const allJuzOptions = Array.from({ length: 30 }, (_, i) => ({
   value: String(i + 1),
   label: `Juz ${i + 1}`
 }));
+
+const pratikrarMethodOptions = [
+  {
+    id: 'Nuroniyah',
+    title: '(Nuroniyah)',
+    desc: 'Metode Qaida Nuroniyah untuk perbaikan makhorijul & shifatul huruf serta pembiasaan makhraj yang tartil.',
+    badge: 'Fokus Makhraj & Sifat',
+  },
+  {
+    id: 'Iqra Firdaus',
+    title: '(Iqra Firdaus)',
+    desc: 'Metode tahsin Iqra Firdaus untuk penguatan lafal huruf dan dasar-dasar tilawah.',
+    badge: 'Dasar & Tartil',
+  },
+  {
+    id: 'Metode Asy Syafi\'i',
+    title: '(Metode Asy Syafi\'i)',
+    desc: 'Panduan tajwid & makhorijul huruf praktis berstandar Metode Asy-Syafi\'i.',
+    badge: 'Tajwid Terpadu',
+  },
+];
 
 const FALLBACK_QUESTIONS: Record<string, Omit<Question, 'field_key' | 'section' | 'sort_order'>> = {
   commitment_info: {
@@ -270,7 +292,8 @@ function MuallimahRegistrationContent() {
     certified_juz: [],
     age: undefined,
     
-    preferred_juz: [], 
+    preferred_juz: [],
+    preferred_pratikrar_methods: [],
     class_tikrar: true,
     class_pratikrar: false,
     preferred_max_thalibah: 10,
@@ -585,9 +608,15 @@ function MuallimahRegistrationContent() {
           }
         }
 
+        const rawPratikrarMethods = akad.preferred_pratikrar_methods || profile?.preferred_pratikrar_methods || '';
+        const parsedPratikrarMethods = rawPratikrarMethods
+          ? (Array.isArray(rawPratikrarMethods) ? rawPratikrarMethods : rawPratikrarMethods.split(',').map((s: string) => s.trim()).filter(Boolean))
+          : [];
+
         setFormData(prev => ({
           ...prev,
           preferred_juz: akad.preferred_juz ? (Array.isArray(akad.preferred_juz) ? akad.preferred_juz : akad.preferred_juz.split(', ')) : [],
+          preferred_pratikrar_methods: parsedPratikrarMethods,
           preferred_max_thalibah: akad.preferred_max_thalibah,
           class_tikrar,
           class_pratikrar,
@@ -731,11 +760,6 @@ function MuallimahRegistrationContent() {
       newErrors.memorized_juz = 'Pilih minimal satu juz yang sudah dihafal';
     }
 
-    const metaPreferred = getQuestionMeta('preferred_juz');
-    if (metaPreferred.is_active && metaPreferred.is_required && (!formData.preferred_juz || formData.preferred_juz.length === 0)) {
-      newErrors.preferred_juz = 'Pilih minimal satu juz yang ingin diampu';
-    }
-    
     // Validasi Pilihan Kelas Wajib
     const metaTikrar = getQuestionMeta('class_tikrar');
     const metaPratikrar = getQuestionMeta('class_pratikrar');
@@ -748,7 +772,22 @@ function MuallimahRegistrationContent() {
       const selectedTikrar = metaTikrar.is_active && formData.class_tikrar;
       const selectedPratikrar = metaPratikrar.is_active && formData.class_pratikrar;
       if (!selectedTikrar && !selectedPratikrar) {
-        newErrors.class_selection = 'Pilih minimal salah satu kelas wajib yang aktif (Tikrar atau Pra-Tikrar)';
+        newErrors.class_selection = 'Pilih minimal salah satu kelas yang ingin diampu (Tikrar atau Pra-Tikrar)';
+      }
+    }
+
+    // Validasi Pilihan Juz (HANYA jika Kelas Tikrar dipilih)
+    if (formData.class_tikrar) {
+      const metaPreferred = getQuestionMeta('preferred_juz');
+      if (metaPreferred.is_active && metaPreferred.is_required && (!formData.preferred_juz || formData.preferred_juz.length === 0)) {
+        newErrors.preferred_juz = 'Pilih minimal satu juz yang ingin diampu untuk Kelas Tikrar';
+      }
+    }
+
+    // Validasi Metode Pra-Tikrar (HANYA jika Kelas Pra-Tikrar dipilih)
+    if (formData.class_pratikrar) {
+      if (!formData.preferred_pratikrar_methods || formData.preferred_pratikrar_methods.length === 0) {
+        newErrors.preferred_pratikrar_methods = 'Pilih minimal satu metode Pra-Tikrar yang ingin diampu';
       }
     }
 
@@ -1343,13 +1382,21 @@ function MuallimahRegistrationContent() {
               </div>
               {errors.class_selection && <p className="text-sm text-red-500 font-bold mt-2">{errors.class_selection}</p>}
 
-              {/* Banner Info Kelas Berbayar MTI */}
-              <div className="p-4 rounded-xl border border-emerald-100 bg-gradient-to-r from-emerald-50/60 to-teal-50/40 flex items-start gap-3 mt-4">
-                <span className="text-xl">💡</span>
-                <div className="space-y-1">
-                  <h4 className="text-sm font-bold text-emerald-950">Informasi Kelas Berbayar MTI</h4>
-                  <p className="text-xs text-emerald-800 leading-relaxed">
-                    Pendaftaran awal ini difokuskan pada kualifikasi pengajar program reguler MTI (Tikrar Tahfidz & Pra-Tikrar). Pengajuan pembukaan <strong>Kelas Berbayar MTI</strong> (dengan skema bagi hasil transparan, fasilitas ruang zoom, serta auto-flyer generator) dapat diajukan secara terpisah melalui menu <strong>Kelas Berbayar</strong> di Dashboard Mu'allimah setelah pendaftaran terverifikasi.
+              {/* Banner Info Program Pra-Tikrar & Sarana Promosi Kelas Berbayar */}
+              <div className="p-4 rounded-xl border border-teal-200 bg-gradient-to-r from-teal-50/70 to-emerald-50/50 space-y-2.5 mt-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">🌸</span>
+                  <h4 className="text-sm font-bold text-teal-950">Fokus Program Kelas Gratis & Sarana Kelas Berbayar</h4>
+                </div>
+                <div className="text-xs text-teal-900 leading-relaxed space-y-1.5">
+                  <p>
+                    • <strong>Kelas Tikrar (Gratis):</strong> Pendaftaran pengajar berdasarkan pilihan <strong>Juz</strong> yang ingin diampu untuk murojaah / hafalan berulang.
+                  </p>
+                  <p>
+                    • <strong>Kelas Pra-Tikrar (Gratis):</strong> Pendaftaran pengajar berdasarkan pilihan <strong>Metode</strong> (Nuroniyah, Iqra Firdaus, Metode Asy Syafi&apos;i). Fokus utama kelas gratis ini adalah <strong>perbaikan makhorijul huruf</strong> dan <strong>shifatul huruf</strong> serta motivasi rutin mendengarkan murottal.
+                  </p>
+                  <p className="text-teal-800 pt-1 border-t border-teal-200/60">
+                    💡 <em>Kelas gratis ini sekaligus menjadi sarana ta&apos;aruf & promosi bagi Mu&apos;allimah untuk menawarkan kelas-kelas berbayar lanjutan (seperti Nuroniyah, Tajwid intensif, dll.) dalam grup kecil berakad periode tertentu (misal 6–7 bulan) setelah tholibah merasa cocok belajar bersama Ukhti.</em>
                   </p>
                 </div>
               </div>
@@ -1380,12 +1427,14 @@ function MuallimahRegistrationContent() {
               )}
             </div>
 
-            {getQuestionMeta('preferred_juz').is_active && (
-              <div className="space-y-4">
+            {/* SEKSI PILIHAN JUZ (HANYA MUNCUL JIKA KELAS TIKRAR DIPILIH) */}
+            {formData.class_tikrar && getQuestionMeta('preferred_juz').is_active && (
+              <div className="space-y-4 bg-white p-5 rounded-2xl border border-gray-100 shadow-sm animate-in fade-in duration-200">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <Label className="text-base font-semibold">
-                    {getQuestionMeta('preferred_juz').label}
-                    {getQuestionMeta('preferred_juz').is_required && <span className="text-red-500">*</span>}
+                  <Label className="text-base font-semibold text-gray-900 flex items-center gap-2">
+                    <BookOpen className="w-5 h-5 text-emerald-600" />
+                    {getQuestionMeta('preferred_juz').label} (Kelas Tikrar)
+                    <span className="text-red-500">*</span>
                   </Label>
                   {activeJuzNumbers.size > 0 && (
                     <span className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-semibold inline-flex items-center gap-1.5 w-fit">
@@ -1453,6 +1502,73 @@ function MuallimahRegistrationContent() {
                 {errors.preferred_juz && <p className="text-xs text-red-500 font-medium">{errors.preferred_juz}</p>}
                 {getQuestionMeta('preferred_juz').warning_text && (
                   <p className="text-xs text-amber-600 bg-amber-50 p-2 rounded-lg mt-1">{getQuestionMeta('preferred_juz').warning_text}</p>
+                )}
+              </div>
+            )}
+
+            {/* SEKSI PILIHAN METODE PRA-TIKRAR (HANYA MUNCUL JIKA KELAS PRA-TIKRAR DIPILIH) */}
+            {formData.class_pratikrar && (
+              <div className="space-y-4 bg-teal-50/40 p-5 rounded-2xl border border-teal-100 shadow-sm animate-in fade-in duration-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                  <Label className="text-base font-semibold text-teal-950 flex items-center gap-2">
+                    <GraduationCap className="w-5 h-5 text-teal-700" />
+                    Pilihan Metode Mengajar Pra-Tikrar
+                    <span className="text-red-500">*</span>
+                  </Label>
+                  <span className="text-[11px] text-teal-800 bg-teal-100/80 border border-teal-200 px-2.5 py-0.5 rounded-full font-semibold">
+                    Makhorijul & Shifatul Huruf
+                  </span>
+                </div>
+                
+                <p className="text-xs text-teal-800 leading-relaxed">
+                  Silakan pilih satu atau lebih metode yang Ukhti kuasai dan siap diajarkan untuk kelas Pra-Tikrar (Gratis):
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {pratikrarMethodOptions.map((method) => {
+                    const isChecked = (formData.preferred_pratikrar_methods || []).includes(method.id);
+                    return (
+                      <label
+                        key={method.id}
+                        className={`p-4 rounded-xl border cursor-pointer transition-all flex flex-col justify-between space-y-2.5 ${
+                          isChecked
+                            ? 'bg-teal-700 border-teal-700 text-white shadow-md'
+                            : 'bg-white border-teal-200 text-gray-800 hover:border-teal-500 hover:shadow-xs'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className={`text-sm font-bold ${isChecked ? 'text-white' : 'text-teal-950'}`}>
+                            {method.title}
+                          </span>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              const currentMethods = formData.preferred_pratikrar_methods || [];
+                              const updatedMethods = checked
+                                ? [...currentMethods, method.id]
+                                : currentMethods.filter((m) => m !== method.id);
+                              handleInputChange('preferred_pratikrar_methods', updatedMethods);
+                            }}
+                            disabled={isFormSubmitted}
+                            className="mt-0.5 h-4 w-4 rounded accent-teal-600 cursor-pointer"
+                          />
+                        </div>
+                        <p className={`text-[11px] leading-relaxed ${isChecked ? 'text-teal-100' : 'text-gray-500'}`}>
+                          {method.desc}
+                        </p>
+                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md w-fit ${
+                          isChecked ? 'bg-teal-800/80 text-teal-100' : 'bg-teal-50 text-teal-700'
+                        }`}>
+                          {method.badge}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {errors.preferred_pratikrar_methods && (
+                  <p className="text-xs text-red-500 font-bold">{errors.preferred_pratikrar_methods}</p>
                 )}
               </div>
             )}

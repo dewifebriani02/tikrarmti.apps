@@ -7,6 +7,7 @@ export interface MuallimahV2Type {
   batch_id: string;
   class_type: string;
   preferred_juz: string;
+  preferred_pratikrar_methods?: string;
   preferred_max_thalibah: number;
   preferred_schedule: any;
   backup_schedule: any;

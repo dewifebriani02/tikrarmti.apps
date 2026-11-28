@@ -11,7 +11,7 @@
  * - For client components: Import from this file (types/index.ts)
  */
 
-import type { User } from './database'
+import type { User as DatabaseUser } from './database'
 
 // =====================================================
 // DATABASE TYPES - Re-export for convenience
@@ -108,13 +108,13 @@ export type {
  * Used by useAuth hook and AuthProvider
  */
 export interface AuthContextType {
-  user: User | null
+  user: DatabaseUser | null
   loading: boolean
   loginWithEmail: (email: string, password: string) => Promise<void>
   loginWithGoogle: () => Promise<void>
-  registerWithEmail: (email: string, password: string, userData?: Partial<User>) => Promise<void>
+  registerWithEmail: (email: string, password: string, userData?: Partial<DatabaseUser>) => Promise<void>
   logout: () => Promise<void>
-  updateUserProfile: (data: Partial<User>) => Promise<void>
+  updateUserProfile: (data: Partial<DatabaseUser>) => Promise<void>
   resetPassword: (email: string) => Promise<void>
   deleteUser: () => Promise<void>
   isProfileComplete: () => boolean

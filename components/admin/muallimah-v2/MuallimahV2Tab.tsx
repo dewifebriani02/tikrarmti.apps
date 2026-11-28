@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { apiRequest } from '@/lib/fetch-wrapper';
 import { CheckCircle } from 'lucide-react';
 
-import { MuallimahV2Type, MuallimahV2StatsData } from './types';
+import type { MuallimahV2Type, MuallimahV2StatsData } from './types';
 import { MuallimahV2Stats } from './MuallimahV2Stats';
 import { MuallimahV2Filters } from './MuallimahV2Filters';
 import { MuallimahV2Table } from './MuallimahV2Table';

@@ -1,7 +1,7 @@
 'use client';
 
 import { X, CheckCircle, AlertCircle, XCircle, Clock } from 'lucide-react';
-import { MuallimahV2Type } from './types';
+import type { MuallimahV2Type } from './types';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { Label } from '@/components/ui/label';
@@ -191,6 +191,12 @@ export function MuallimahReviewModal({
                     <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Juz yang dipilih</label>
                     <p className="text-sm font-semibold text-blue-700 bg-blue-50 w-fit px-2 py-1 rounded-md">{reviewData.preferred_juz || '-'}</p>
                   </div>
+                  {reviewData.preferred_pratikrar_methods && (
+                    <div>
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Metode Pra-Tikrar</label>
+                      <p className="text-sm font-semibold text-teal-800 bg-teal-50 w-fit px-2 py-1 rounded-md">{reviewData.preferred_pratikrar_methods}</p>
+                    </div>
+                  )}
                   <div>
                     <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Maksimal Thalibah</label>
                     <p className="text-sm text-gray-700">{reviewData.preferred_max_thalibah || '-'}</p>

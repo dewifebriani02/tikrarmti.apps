@@ -1,5 +1,5 @@
 import { GraduationCap, Users, UserCheck, UserX } from 'lucide-react';
-import { MuallimahV2StatsData } from './types';
+import type { MuallimahV2StatsData } from './types';
 import { cn } from '@/lib/utils';
 
 export type MuallimahStatFilterType = 'all' | 'pending' | 'approved' | 'rejected';

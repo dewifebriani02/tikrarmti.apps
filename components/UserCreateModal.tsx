@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { User, UserRole } from '@/types';
+import type { User, UserRole } from '@/types/database';
 import { registerWithEmail } from '@/lib/auth';
 import {
   Dialog,

@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Users, BarChart3, Award, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { toast } from "sonner";
-import { Batch } from "@/types";
+import type { Batch } from "@/types/database";
 
 export function MuallimahAvailabilityTab() {
   const [loading, setLoading] = useState(true);

@@ -1,7 +1,7 @@
 'use client';
 
 import { Award, Clock, CheckCircle, XCircle, Info, Edit, Trash2, Undo2, MessageSquare, AlertCircle, FileText } from 'lucide-react';
-import { MuallimahV2Type } from './types';
+import type { MuallimahV2Type } from './types';
 import { cn } from '@/lib/utils';
 
 interface MuallimahV2TableProps {
@@ -188,7 +188,8 @@ export function MuallimahV2Table({
                   <div>
                     <span className="text-[10px] text-gray-400 block font-semibold">Kelas & Juz</span>
                     <span className="font-bold text-gray-800">{classTypeStr}</span>
-                    <span className="text-[11px] text-gray-500 block">Juz: {t.preferred_juz || '-'}</span>
+                    {t.preferred_juz ? <span className="text-[11px] text-gray-500 block">Juz: {t.preferred_juz}</span> : null}
+                    {t.preferred_pratikrar_methods ? <span className="text-[11px] text-teal-700 font-medium block">Metode: {t.preferred_pratikrar_methods}</span> : null}
                   </div>
                   <div>
                     <span className="text-[10px] text-gray-400 block font-semibold">Jadwal</span>
@@ -424,7 +425,8 @@ export function MuallimahV2Table({
                       <td className="px-6 py-4">
                         <div className="flex flex-col gap-0.5">
                           <span className="text-xs font-bold text-gray-700">{classTypeStr}</span>
-                          <span className="text-[10px] text-gray-500 font-medium">Juz: {t.preferred_juz || '-'}</span>
+                          {t.preferred_juz ? <span className="text-[10px] text-gray-500 font-medium">Juz: {t.preferred_juz}</span> : null}
+                          {t.preferred_pratikrar_methods ? <span className="text-[10px] text-teal-700 font-medium">Metode: {t.preferred_pratikrar_methods}</span> : null}
                         </div>
                       </td>
                       <td className="px-6 py-4">

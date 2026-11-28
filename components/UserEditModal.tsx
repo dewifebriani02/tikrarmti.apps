@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import type { User, UserRole } from '@/types';
+import type { User, UserRole } from '@/types/database';
 import { updateUserData } from '@/lib/auth';
 import {
   Dialog,
