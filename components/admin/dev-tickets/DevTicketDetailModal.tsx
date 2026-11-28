@@ -240,7 +240,7 @@ export function DevTicketDetailModal({
     : '';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 pb-20 sm:pb-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
       <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden my-8 border border-emerald-100 flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="bg-gradient-to-r from-emerald-800 to-teal-900 px-6 py-5 text-white flex items-center justify-between">
@@ -312,67 +312,31 @@ export function DevTicketDetailModal({
             </div>
           </div>
 
-          {/* As-Is vs To-Be Specifications */}
+          {/* As-Is vs To-Be Specifications (Single Clean Box) */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* As-Is */}
-            <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-3">
+            <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
               <div className="flex items-center gap-2 border-b border-amber-200 pb-2">
                 <span className="w-2 h-2 rounded-full bg-amber-500"></span>
                 <h4 className="text-xs font-bold text-amber-900 uppercase tracking-wider">
                   Kondisi Sekarang (As-Is)
                 </h4>
               </div>
-
-              <div>
-                <span className="text-[11px] font-semibold text-amber-900 uppercase">Input:</span>
-                <p className="text-xs text-gray-800 mt-0.5 whitespace-pre-wrap bg-white p-2 rounded border border-amber-100">
-                  {ticket.current_input || '-'}
-                </p>
-              </div>
-
-              <div>
-                <span className="text-[11px] font-semibold text-amber-900 uppercase">Proses:</span>
-                <p className="text-xs text-gray-800 mt-0.5 whitespace-pre-wrap bg-white p-2 rounded border border-amber-100">
-                  {ticket.current_process || '-'}
-                </p>
-              </div>
-
-              <div>
-                <span className="text-[11px] font-semibold text-amber-900 uppercase">Output:</span>
-                <p className="text-xs text-gray-800 mt-0.5 whitespace-pre-wrap bg-white p-2 rounded border border-amber-100">
-                  {ticket.current_output || '-'}
-                </p>
+              <div className="text-xs text-gray-800 whitespace-pre-wrap bg-white p-3 rounded-lg border border-amber-100 leading-relaxed min-h-[90px]">
+                {ticket.current_process || ticket.current_output || ticket.current_input || '-'}
               </div>
             </div>
 
             {/* To-Be */}
-            <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+            <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
               <div className="flex items-center gap-2 border-b border-emerald-200 pb-2">
                 <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
                 <h4 className="text-xs font-bold text-emerald-900 uppercase tracking-wider">
                   Kondisi yang Diharapkan (To-Be)
                 </h4>
               </div>
-
-              <div>
-                <span className="text-[11px] font-semibold text-emerald-900 uppercase">Input:</span>
-                <p className="text-xs text-gray-800 mt-0.5 whitespace-pre-wrap bg-white p-2 rounded border border-emerald-100">
-                  {ticket.expected_input || '-'}
-                </p>
-              </div>
-
-              <div>
-                <span className="text-[11px] font-semibold text-emerald-900 uppercase">Proses:</span>
-                <p className="text-xs text-gray-800 mt-0.5 whitespace-pre-wrap bg-white p-2 rounded border border-emerald-100">
-                  {ticket.expected_process || '-'}
-                </p>
-              </div>
-
-              <div>
-                <span className="text-[11px] font-semibold text-emerald-900 uppercase">Output:</span>
-                <p className="text-xs text-gray-800 mt-0.5 whitespace-pre-wrap bg-white p-2 rounded border border-emerald-100">
-                  {ticket.expected_output || '-'}
-                </p>
+              <div className="text-xs text-gray-800 whitespace-pre-wrap bg-white p-3 rounded-lg border border-emerald-100 leading-relaxed min-h-[90px]">
+                {ticket.expected_process || ticket.expected_output || ticket.expected_input || '-'}
               </div>
             </div>
           </div>

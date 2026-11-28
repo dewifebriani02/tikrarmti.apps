@@ -625,6 +625,10 @@ export default function ThalibahBatch2Page() {
       
 
       
+      if (!formData.chosen_juz) {
+        newErrors.chosen_juz = 'Pilih salah satu metode belajar Pra-Tikrar'
+      }
+
       const qTravel = getQuestionMeta('no_travel_plans')
       if (qTravel.is_active && qTravel.is_required && !formData.no_travel_plans) {
         newErrors.no_travel_plans = 'Wajib menyetujui tidak ada rencana safar'
@@ -1192,6 +1196,80 @@ export default function ThalibahBatch2Page() {
           </div>
         )}
  
+        {/* Pilihan Metode Belajar Pra-Tikrar */}
+        <div className="space-y-3 pt-2">
+          <div className="bg-emerald-50/80 p-4 rounded-xl border border-emerald-200">
+            <h4 className="text-sm font-bold text-emerald-950 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-emerald-700" />
+              Pilihan Metode Belajar Pra-Tikrar <span className="text-red-500">*</span>
+            </h4>
+            <p className="text-xs text-emerald-800 mt-1 leading-relaxed">
+              Kelas Pra-Tikrar fokus pada perbaikan makhorijul huruf dan shifatul huruf sebelum melangkah ke kelas ziyadah hafalan. Silakan pilih metode yang diinginkan:
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5">
+            {[
+              {
+                id: 'Nuroniyah',
+                title: 'Metode Nuroniyah (An-Nuuroniyyah)',
+                desc: 'Fokus kaidah bacaan huruf, mengeja bunyi & tajwid murni.',
+                badge: 'Populer & Terstruktur',
+              },
+              {
+                id: 'Iqra Firdaus',
+                title: 'Iqra Firdaus',
+                desc: 'Pendekatan tahsin praktis pengenalan huruf, makhraj, dan kelancaran.',
+                badge: 'Praktis & Aplikatif',
+              },
+              {
+                id: "Metode Asy Syafi'i",
+                title: "Metode Asy-Syafi'i",
+                desc: "Pendalaman makharijul huruf & shifatul huruf sesuai kaidah Asy-Syafi'i.",
+                badge: 'Makhraj & Shifat',
+              },
+            ].map((metode) => {
+              const isSelected = formData.chosen_juz === metode.id;
+              return (
+                <div
+                  key={metode.id}
+                  onClick={() => handleInputChange('chosen_juz', metode.id)}
+                  className={cn(
+                    'p-3.5 rounded-xl border-2 cursor-pointer transition-all flex items-start gap-3',
+                    isSelected
+                      ? 'border-emerald-600 bg-emerald-50/60 shadow-xs'
+                      : 'border-gray-200 bg-white hover:border-gray-300'
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="pra_tikrar_method"
+                    id={`method_${metode.id}`}
+                    value={metode.id}
+                    checked={isSelected}
+                    onChange={() => handleInputChange('chosen_juz', metode.id)}
+                    className="mt-1 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor={`method_${metode.id}`} className="text-sm font-bold text-gray-900 cursor-pointer">
+                        {metode.title}
+                      </Label>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                        {metode.badge}
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-600 mt-1">{metode.desc}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {errors.chosen_juz && (
+            <p className="text-red-500 text-xs font-medium">{errors.chosen_juz}</p>
+          )}
+        </div>
+
         {getQuestionMeta('no_travel_plans').is_active && (
           <div className="space-y-2">
             {getQuestionMeta('no_travel_plans').warning_text && (

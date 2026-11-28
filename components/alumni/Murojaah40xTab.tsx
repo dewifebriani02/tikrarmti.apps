@@ -312,7 +312,8 @@ export function Murojaah40xTab({ isAlumni = true }: Murojaah40xTabProps) {
     needs_time_slot
   } = data || {};
 
-  const isSlotRequired = Boolean(needs_time_slot ?? (!is_active_batch_thalibah && !progress?.time_slot_main));
+  const hasOngoingProgress = (progress?.total_completed ?? 0) > 0 || (primary_logs?.length ?? 0) > 0 || (part_a_logs?.length ?? 0) > 0;
+  const isSlotRequired = !hasOngoingProgress && Boolean(needs_time_slot ?? (!is_active_batch_thalibah && !progress?.time_slot_main));
   const currentLogs: Murojaah40xLog[] = activeSegment === 'primary' ? primary_logs : part_a_logs;
   const currentCompletedCount = currentLogs.length;
 

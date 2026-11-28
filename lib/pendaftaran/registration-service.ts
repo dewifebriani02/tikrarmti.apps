@@ -422,7 +422,7 @@ export async function submitPraTikrarRegistrationImpl(
       has_permission: formData.has_permission,
       permission_name: isJanda ? '' : formatProperName(formData.permission_name),
       permission_phone: isJanda ? '' : formData.permission_phone,
-      chosen_juz: '30',
+      chosen_juz: formData.chosen_juz || 'Nuroniyah',
       motivation: formData.motivation,
       questions: formData.questions || null,
       ...(isEditMode

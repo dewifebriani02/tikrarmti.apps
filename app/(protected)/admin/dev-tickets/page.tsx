@@ -187,104 +187,82 @@ export default function AdminDevTicketsPage() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50/60 pb-16">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
+    <div className="min-h-screen bg-slate-50/70 pb-20">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 space-y-4">
         {/* Banner Alert if any */}
         {notification && (
           <div
-            className={`p-4 rounded-2xl flex items-center justify-between text-sm shadow-sm ${
+            className={`p-3.5 rounded-xl flex items-center justify-between text-xs sm:text-sm shadow-xs ${
               notification.type === 'success'
                 ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
                 : 'bg-red-50 border border-red-200 text-red-800'
             }`}
           >
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               {notification.type === 'success' ? (
-                <Check className="w-5 h-5 flex-shrink-0 text-emerald-600" />
+                <Check className="w-4 h-4 flex-shrink-0 text-emerald-600" />
               ) : (
-                <AlertCircle className="w-5 h-5 flex-shrink-0 text-red-600" />
+                <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-600" />
               )}
               <span>{notification.message}</span>
             </div>
             <button
               onClick={() => setNotification(null)}
-              className="text-gray-400 hover:text-gray-600"
+              className="text-gray-400 hover:text-gray-600 font-bold px-1"
             >
               &times;
             </button>
           </div>
         )}
 
-        {/* Header Hero */}
-        <div className="bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
-          <div className="absolute right-0 top-0 translate-x-10 -translate-y-10 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-          
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
-            <div className="space-y-2 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-800/80 text-emerald-200 text-xs font-semibold border border-emerald-600/40">
-                <Bot className="w-4 h-4 text-emerald-300" />
-                <span>Autonomous AI Pipeline • Markaz Tikrar Indonesia</span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                Request Fitur & Tiket Autonomous AI
+        {/* Compact Clean Header */}
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-bold text-gray-900 tracking-tight">
+                Request Fitur & Tiket AI
               </h1>
-              <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
-                Catat kebutuhan sistem dari admin & keluhan thalibah dengan spesifikasi input, proses, dan output (As-Is vs To-Be). Tiket yang telah di-approve Owner akan dikerjakan AI berkala tiap jam 19.00 WIB hingga rilis & laporan WhatsApp.
-              </p>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+                Auto 19.00 WIB
+              </span>
             </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setIsConfigModalOpen(true)}
-                className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/20 text-white backdrop-blur-md transition-all flex items-center gap-2"
-              >
-                <Settings className="w-4 h-4 text-emerald-300" />
-                <span>Pengaturan Pipeline</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleManualRun}
-                disabled={runningPipeline}
-                className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-emerald-700/80 hover:bg-emerald-600/90 border border-emerald-500/40 text-white backdrop-blur-md transition-all flex items-center gap-2"
-                title="Cek tiket approved sekarang"
-              >
-                <Play className={`w-4 h-4 text-amber-300 ${runningPipeline ? 'animate-spin' : ''}`} />
-                <span>{runningPipeline ? 'Memeriksa...' : 'Cek Tiket Approved'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setTicketToEdit(null);
-                  setIsCreateModalOpen(true);
-                }}
-                className="px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 shadow-lg transition-all flex items-center gap-2 transform active:scale-95"
-              >
-                <Plus className="w-4 h-4" />
-                <span>+ Buat Request Tiket</span>
-              </button>
-            </div>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Daftar kebutuhan sistem & keluhan thalibah yang diproses otomatis setelah di-approve.
+            </p>
           </div>
 
-          {/* Config Summary Pill */}
-          {config && (
-            <div className="mt-6 pt-4 border-t border-white/10 flex flex-wrap items-center gap-4 text-xs text-emerald-200/90">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                <span>Jadwal Auto-run: <strong>{String(config.cron_hour).padStart(2, '0')}:{String(config.cron_minute).padStart(2, '0')} WIB</strong></span>
-              </div>
-              <span>•</span>
-              <div>
-                <span>Grup Laporan: <strong>{config.report_group_name}</strong></span>
-              </div>
-              <span>•</span>
-              <div>
-                <span>Approver: <strong>dewifebriani@gmail.com</strong></span>
-              </div>
-            </div>
-          )}
+          <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsConfigModalOpen(true)}
+              className="p-2 rounded-xl text-gray-600 bg-gray-100 hover:bg-gray-200 hover:text-gray-900 transition-colors"
+              title="Pengaturan Pipeline & Grup WA"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleManualRun}
+              disabled={runningPipeline}
+              className="p-2 rounded-xl text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors"
+              title="Cek Tiket Approved Sekarang"
+            >
+              <Play className={`w-4 h-4 ${runningPipeline ? 'animate-spin' : ''}`} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTicketToEdit(null);
+                setIsCreateModalOpen(true);
+              }}
+              className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 shadow-xs transition-all flex items-center gap-1.5"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Buat Tiket</span>
+            </button>
+          </div>
         </div>
 
         {/* Main Content Table */}
