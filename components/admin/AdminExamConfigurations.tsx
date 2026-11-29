@@ -107,7 +107,15 @@ export function AdminExamConfigurations() {
       const data = await res.json();
       if (data.success) {
         toast.success('Pengaturan ujian berhasil disimpan');
-        fetchConfig();
+        const pkgA = Number(data.data.package_a_questions ?? 50);
+        const pkgB = Number(data.data.package_b_questions ?? 50);
+        setConfig({
+          ...data.data,
+          enable_timer: data.data.enable_timer !== false,
+          package_a_questions: pkgA,
+          package_b_questions: pkgB,
+          questions_per_attempt: pkgA + pkgB
+        });
       } else {
         toast.error(data.error || 'Gagal menyimpan pengaturan');
       }
@@ -166,8 +174,8 @@ export function AdminExamConfigurations() {
                 <Label className="text-xs font-bold text-emerald-950">Kuota Paket A (Halaman Depan)</Label>
                 <Input
                   type="number"
-                  min={1}
-                  max={100}
+                  min={0}
+                  max={200}
                   value={config.package_a_questions}
                   onChange={e => handlePackageAChange(parseInt(e.target.value) || 0)}
                   className="rounded-xl bg-white border-emerald-300 focus:border-green-600 focus:ring-green-600 font-bold"
