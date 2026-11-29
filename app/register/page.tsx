@@ -48,6 +48,7 @@ function RegisterPageContent() {
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [validationAttempt, setValidationAttempt] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [savedDataLoaded, setSavedDataLoaded] = useState(false);
   const [mathChallenge, setMathChallenge] = useState({ num1: 0, num2: 0 });
@@ -121,6 +122,13 @@ function RegisterPageContent() {
       });
     }
   }, [errors.general]);
+
+  // Scroll to the first field with an error after a failed submit, so the user sees what's missing
+  React.useEffect(() => {
+    if (validationAttempt > 0) {
+      document.querySelector('form p.text-red-500')?.scrollIntoView({ block: 'center' });
+    }
+  }, [validationAttempt]);
 
   const handleInputChange = (field: string, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -222,10 +230,8 @@ function RegisterPageContent() {
           (errorMessages.length > 5 ? `\n(+${errorMessages.length - 5} isian lain)` : ''),
         duration: 8000,
       });
-      // Scroll to the first field with an error so the user sees what's missing
-      requestAnimationFrame(() => {
-        document.querySelector('form p.text-red-500')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      });
+      // Scroll to the first error once it has rendered (see the effect below)
+      setValidationAttempt(n => n + 1);
     }
 
     return errorMessages.length === 0;
