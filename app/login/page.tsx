@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Eye, EyeOff, AlertCircle, CheckCircle2, HelpCircle, Globe } from "lucide-react";
+import { Eye, EyeOff, AlertCircle, CheckCircle2, HelpCircle, Globe, Mail, UserPlus, ArrowLeft } from "lucide-react";
 import { safeRedirectPath } from '@/lib/utils/safe-redirect';
 
 function LoginPageContent() {
@@ -27,6 +27,7 @@ function LoginPageContent() {
   const [showNotification, setShowNotification] = useState(false);
   const [notificationMessage, setNotificationMessage] = useState('');
   const [notificationType, setNotificationType] = useState<'success' | 'error'>('success');
+  const [showEmailForm, setShowEmailForm] = useState(false);
 
   // Set isClient flag after mount to prevent hydration mismatch
   useEffect(() => {
@@ -40,12 +41,18 @@ function LoginPageContent() {
     const email = searchParams.get('email');
     const errorParam = searchParams.get('error');
     const reasonParam = searchParams.get('reason');
+    const methodParam = searchParams.get('method');
+
+    if (methodParam === 'email') {
+      setShowEmailForm(true);
+    }
 
     if (errorParam) {
       setErrors({
         general: `${decodeURIComponent(errorParam)}${reasonParam ? `: ${decodeURIComponent(reasonParam)}` : ''}`
       });
     } else if (message === 'registration_success') {
+      setShowEmailForm(true);
       setSuccessMessage(
         <div className="space-y-2">
           <p className="flex items-center">
@@ -60,6 +67,7 @@ function LoginPageContent() {
         </div>
       );
     } else if (message === 'password_reset_success') {
+      setShowEmailForm(true);
       setSuccessMessage(
         <div className="space-y-2">
           <p className="flex items-center">
@@ -243,7 +251,7 @@ function LoginPageContent() {
             <p className="text-gray-600">Portal Thalibah Markaz Tikrar Indonesia</p>
           </div>
 
-          {/* Login Form */}
+          {/* Login Form Card */}
           <Card className="shadow-xl border-0">
             <CardContent className="p-6 sm:p-8">
               {successMessage && (
@@ -258,136 +266,196 @@ function LoginPageContent() {
                 </div>
               )}
 
-              {/* Google Login Button (Top & Orange for high visibility) */}
-              <Button
-                type="button"
-                onClick={handleGoogleLogin}
-                disabled={isLoading}
-                size="lg"
-                className="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold shadow-lg hover:shadow-xl border-0 transition-all duration-300 hover:scale-[1.02] py-4 sm:py-6 text-base sm:text-lg"
-              >
-                <span className="bg-white p-1.5 rounded-full mr-3 flex items-center justify-center shadow-xs">
-                  <svg className="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24">
-                    <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/>
-                    <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-                    <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-                    <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-                  </svg>
-                </span>
-                <span className="font-bold text-white">Masuk dengan Google</span>
-              </Button>
+              {!showEmailForm ? (
+                /* VIEW 1: Method Selection View */
+                <div className="space-y-4">
+                  <p className="text-center text-sm font-medium text-gray-600 mb-2">
+                    Silakan pilih metode untuk masuk atau mendaftar:
+                  </p>
 
-              {/* Divider */}
-              <div className="relative my-6">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-200"></div>
-                </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="px-4 bg-white text-gray-500">atau masuk dengan email</span>
-                </div>
-              </div>
-
-              {/* Login Form */}
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <Label htmlFor="email">Email/Username</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => handleInputChange('email', e.target.value)}
-                    className="mt-1"
-                    placeholder="email@example.com"
+                  {/* 1. Google Login Button (Top & Orange for high visibility) */}
+                  <Button
+                    type="button"
+                    onClick={handleGoogleLogin}
                     disabled={isLoading}
-                    autoComplete="email"
-                  />
-                </div>
+                    size="lg"
+                    className="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold shadow-lg hover:shadow-xl border-0 transition-all duration-300 hover:scale-[1.02] py-4 sm:py-6 text-base sm:text-lg"
+                  >
+                    <span className="bg-white p-1.5 rounded-full mr-3 flex items-center justify-center shadow-xs">
+                      <svg className="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24">
+                        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/>
+                        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                      </svg>
+                    </span>
+                    <span className="font-bold text-white">Masuk dengan Google</span>
+                  </Button>
 
-                <div>
-                  <Label htmlFor="password">Password</Label>
-                  <div className="relative">
-                    <Input
-                      id="password"
-                      type={showPassword ? "text" : "password"}
-                      value={formData.password}
-                      onChange={(e) => handleInputChange('password', e.target.value)}
-                      className="mt-1 pr-12 text-base"
-                      placeholder="Masukkan password"
-                      disabled={isLoading}
-                      autoComplete="current-password"
-                    />
-                    <Button
+                  {/* 2. Email Login Button (Opens separate email/password form view) */}
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setErrors({});
+                      setShowEmailForm(true);
+                    }}
+                    disabled={isLoading}
+                    size="lg"
+                    className="w-full bg-green-900 hover:bg-green-800 text-white font-semibold shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] py-4 sm:py-6 text-base sm:text-lg"
+                  >
+                    <Mail className="w-5 h-5 mr-2.5 text-emerald-200" />
+                    <span className="font-semibold text-white">Masuk dengan Email</span>
+                  </Button>
+
+                  {/* Divider for Registration */}
+                  <div className="relative my-6">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-gray-200"></div>
+                    </div>
+                    <div className="relative flex justify-center text-sm">
+                      <span className="px-4 bg-white text-gray-500 font-medium">Belum terdaftar di sistem MTI?</span>
+                    </div>
+                  </div>
+
+                  {/* 3. Register as New Member Button */}
+                  <Button
+                    asChild
+                    size="lg"
+                    className="w-full bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-bold shadow-lg hover:shadow-xl border-0 transition-all duration-300 hover:scale-[1.02] py-4 sm:py-6 text-base sm:text-lg"
+                  >
+                    <Link href="/register">
+                      <UserPlus className="w-5 h-5 mr-2.5 text-teal-100" />
+                      <span className="font-bold text-white">Daftar sebagai Anggota Baru</span>
+                    </Link>
+                  </Button>
+                </div>
+              ) : (
+                /* VIEW 2: Email & Password Form View */
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                    <button
                       type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="absolute right-0 top-1 h-full px-3 py-2 hover:bg-transparent"
-                      onClick={() => setShowPassword(!showPassword)}
+                      onClick={() => {
+                        setErrors({});
+                        setShowEmailForm(false);
+                      }}
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-green-900 hover:text-green-700 transition-colors cursor-pointer"
                     >
-                      {showPassword ? (
-                        <EyeOff className="h-4 w-4 sm:h-5 sm:w-5" />
+                      <ArrowLeft className="w-4 h-4" />
+                      <span>Kembali ke Pilihan Masuk</span>
+                    </button>
+                    <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                      Login Email
+                    </span>
+                  </div>
+
+                  <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+                    <div>
+                      <Label htmlFor="email">Email/Username</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        value={formData.email}
+                        onChange={(e) => handleInputChange('email', e.target.value)}
+                        className="mt-1"
+                        placeholder="email@example.com"
+                        disabled={isLoading}
+                        autoComplete="email"
+                        autoFocus
+                      />
+                    </div>
+
+                    <div>
+                      <Label htmlFor="password">Password</Label>
+                      <div className="relative">
+                        <Input
+                          id="password"
+                          type={showPassword ? "text" : "password"}
+                          value={formData.password}
+                          onChange={(e) => handleInputChange('password', e.target.value)}
+                          className="mt-1 pr-12 text-base"
+                          placeholder="Masukkan password"
+                          disabled={isLoading}
+                          autoComplete="current-password"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="absolute right-0 top-1 h-full px-3 py-2 hover:bg-transparent"
+                          onClick={() => setShowPassword(!showPassword)}
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4 sm:h-5 sm:w-5" />
+                          ) : (
+                            <Eye className="h-4 w-4 sm:h-5 sm:w-5" />
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <div className="flex items-center h-5">
+                          <input
+                            id="remember_me"
+                            type="checkbox"
+                            checked={rememberMe}
+                            onChange={(e) => setRememberMe(e.target.checked)}
+                            className="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-600 focus:ring-2 transition duration-150 ease-in-out cursor-pointer"
+                          />
+                        </div>
+                        <Label
+                          htmlFor="remember_me"
+                          className="text-sm text-gray-700 cursor-pointer select-none font-medium"
+                        >
+                          Ingatkan Saya
+                        </Label>
+                      </div>
+
+                      <Link
+                        href="/lupa-password"
+                        className="text-sm text-green-900 hover:text-green-700 hover:underline transition-colors font-medium"
+                      >
+                        Lupa password?
+                      </Link>
+                    </div>
+
+                    <Button
+                      type="submit"
+                      disabled={isLoading}
+                      size="lg"
+                      className="w-full bg-green-900 hover:bg-green-800 text-white transition-all duration-300 hover:scale-[1.02] shadow-lg hover:shadow-xl py-4 sm:py-6 text-base sm:text-lg"
+                    >
+                      {isLoading ? (
+                        <div className="flex items-center justify-center gap-2">
+                          <div className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                          <span>Memproses...</span>
+                        </div>
                       ) : (
-                        <Eye className="h-4 w-4 sm:h-5 sm:w-5" />
+                        <span className="font-semibold text-white">Masuk Sekarang</span>
                       )}
+                    </Button>
+                  </form>
+
+                  {/* Register Button inside Email View as well */}
+                  <div className="pt-4 border-t border-gray-100 text-center">
+                    <p className="text-gray-600 mb-2.5 text-xs sm:text-sm">
+                      Belum terdaftar di sistem MTI?
+                    </p>
+                    <Button
+                      asChild
+                      variant="outline"
+                      className="w-full border-teal-600 text-teal-700 hover:bg-teal-50 hover:text-teal-800 font-semibold"
+                    >
+                      <Link href="/register">
+                        <UserPlus className="w-4 h-4 mr-2" />
+                        <span>Daftar sebagai Anggota Baru</span>
+                      </Link>
                     </Button>
                   </div>
                 </div>
-
-                <div className="flex items-center space-x-2">
-                  <div className="flex items-center h-5">
-                    <input
-                      id="remember_me"
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-600 focus:ring-2 transition duration-150 ease-in-out cursor-pointer"
-                    />
-                  </div>
-                  <Label
-                    htmlFor="remember_me"
-                    className="text-sm text-gray-700 cursor-pointer select-none font-medium"
-                  >
-                    Ingatkan Saya
-                  </Label>
-                </div>
-
-                <div className="flex justify-end">
-                  <Link
-                    href="/lupa-password"
-                    className="text-sm text-green-900 hover:text-green-700 hover:underline transition-colors"
-                  >
-                    Lupa password?
-                  </Link>
-                </div>
-
-                <Button
-                  type="submit"
-                  disabled={isLoading}
-                  size="lg"
-                  className="w-full bg-green-900 hover:bg-green-800 text-white transition-all duration-300 hover:scale-[1.02] shadow-lg hover:shadow-xl py-4 sm:py-6 text-base sm:text-lg"
-                >
-                  {isLoading ? (
-                    <div className="flex items-center justify-center gap-2">
-                      <div className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      <span>Memproses...</span>
-                    </div>
-                  ) : (
-                    <span className="font-semibold text-white">Masuk dengan Email</span>
-                  )}
-                </Button>
-              </form>
-
-              {/* Register Link */}
-              <div className="text-center mt-6">
-                <p className="text-gray-600 mb-2 text-sm sm:text-base">
-                  Belum terdaftar di sistem MTI?
-                </p>
-                <Link
-                  href="/register"
-                  className="inline-block text-green-900 hover:text-green-800 font-semibold hover:underline transition-colors text-base sm:text-lg"
-                >
-                  Daftar sebagai anggota baru
-                </Link>
-              </div>
+              )}
 
               {/* FAQ & Landing Page Helper Links */}
               <div className="mt-6 pt-4 border-t border-gray-100 flex flex-col items-center gap-2.5 text-center">

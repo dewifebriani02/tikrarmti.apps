@@ -26,6 +26,7 @@ interface ExamQuestion {
 
 interface ExamConfig {
   durationMinutes: number;
+  enableTimer?: boolean;
   maxAttempts: number | null;
   passingScore: number;
   autoSubmitOnTimeout: boolean;
@@ -152,6 +153,8 @@ function PilihanGandaContent() {
   // Timer countdown with auto-submit
   useEffect(() => {
     if (!isClient) return;
+
+    if (!isTimerEnabled) return;
 
     if (quizStarted && timeLeft > 0) {
       const timer = setTimeout(() => {
@@ -297,9 +300,15 @@ function PilihanGandaContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [answers, currentQuestion, quizStarted]);
 
+  const isTimerEnabled = examConfig?.enableTimer !== false;
+
   const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
+    const hours = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
     const secs = seconds % 60;
+    if (hours > 0) {
+      return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
@@ -669,7 +678,7 @@ function PilihanGandaContent() {
                   <strong>Informasi Ujian:</strong>
                   <ul className="list-disc list-inside mt-2 space-y-1">
                     <li>Jumlah soal: {questions.length} pertanyaan</li>
-                    <li>Waktu: {examConfig ? `${examConfig.durationMinutes} menit` : '30 menit'}</li>
+                    <li>Waktu: {isTimerEnabled ? (examConfig ? `${examConfig.durationMinutes} menit (${(examConfig.durationMinutes / 60).toFixed(1)} jam)` : '30 menit') : 'Tanpa batas waktu (Timer Dinonaktifkan)'}</li>
                     <li>Nilai lulus: {examConfig ? `${examConfig.passingScore}/100` : '70/100'}</li>
                     <li>Soal tidak wajib diisi semua</li>
                     {examConfig?.maxAttempts && <li>Maksimal percobaan: {examConfig.maxAttempts}x</li>}
@@ -785,14 +794,14 @@ function PilihanGandaContent() {
           <>
             {/* Timer and Progress Bar */}
             <Card className={`bg-gradient-to-r from-blue-50 to-indigo-50 border-2 ${
-              timeLeft < 300 ? 'border-red-300 bg-red-50' : 'border-blue-200'
+              isTimerEnabled && timeLeft < 300 ? 'border-red-300 bg-red-50' : 'border-blue-200'
             }`}>
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
-                    <Clock className={`w-5 h-5 ${timeLeft < 300 ? 'text-red-600' : 'text-blue-600'}`} />
-                    <span className={`font-semibold ${timeLeft < 300 ? 'text-red-900' : 'text-blue-900'}`}>
-                      {timeLeft < 300 ? 'Waktu Hampir Habis! ' : ''}Sisa Waktu: {formatTime(timeLeft)}
+                    <Clock className={`w-5 h-5 ${isTimerEnabled && timeLeft < 300 ? 'text-red-600' : 'text-blue-600'}`} />
+                    <span className={`font-semibold ${isTimerEnabled && timeLeft < 300 ? 'text-red-900' : 'text-blue-900'}`}>
+                      {isTimerEnabled ? (<>{timeLeft < 300 ? 'Waktu Hampir Habis! ' : ''}Sisa Waktu: {formatTime(timeLeft)}</>) : (<span className="text-emerald-700 font-bold">Bebas Waktu (Timer Dinonaktifkan)</span>)}
                     </span>
                   </div>
                   <div className="flex items-center gap-4">

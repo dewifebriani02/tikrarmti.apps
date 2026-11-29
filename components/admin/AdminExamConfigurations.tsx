@@ -7,13 +7,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
-import { Loader2, Save, Settings } from 'lucide-react';
+import { Loader2, Save, Settings, Clock } from 'lucide-react';
 
 interface ExamConfig {
   id?: string;
   max_attempts: number;
   passing_score: number;
   duration_minutes: number;
+  enable_timer?: boolean;
   package_a_questions: number;
   package_b_questions: number;
   questions_per_attempt: number;
@@ -39,6 +40,7 @@ export function AdminExamConfigurations() {
         const pkgB = Number(data.data.package_b_questions ?? 50);
         setConfig({
           ...data.data,
+          enable_timer: data.data.enable_timer !== false,
           package_a_questions: pkgA,
           package_b_questions: pkgB,
           questions_per_attempt: pkgA + pkgB || Number(data.data.questions_per_attempt ?? 100),
@@ -49,6 +51,7 @@ export function AdminExamConfigurations() {
           max_attempts: 3,
           passing_score: 80,
           duration_minutes: 300,
+          enable_timer: true,
           package_a_questions: 50,
           package_b_questions: 50,
           questions_per_attempt: 100,
@@ -93,6 +96,7 @@ export function AdminExamConfigurations() {
     try {
       const payload = {
         ...config,
+        enable_timer: config.enable_timer !== false,
         questions_per_attempt: (config.package_a_questions || 0) + (config.package_b_questions || 0)
       };
       const res = await fetch('/api/admin/exams/config', {
@@ -102,21 +106,14 @@ export function AdminExamConfigurations() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success('Pengaturan berhasil disimpan');
-        const pkgA = Number(data.data.package_a_questions ?? 50);
-        const pkgB = Number(data.data.package_b_questions ?? 50);
-        setConfig({
-          ...data.data,
-          package_a_questions: pkgA,
-          package_b_questions: pkgB,
-          questions_per_attempt: pkgA + pkgB
-        });
+        toast.success('Pengaturan ujian berhasil disimpan');
+        fetchConfig();
       } else {
         toast.error(data.error || 'Gagal menyimpan pengaturan');
       }
     } catch (err) {
       console.error('Failed to save config', err);
-      toast.error('Terjadi kesalahan saat menyimpan pengaturan');
+      toast.error('Terjadi kesalahan saat menyimpan');
     } finally {
       setIsSaving(false);
     }
@@ -124,8 +121,8 @@ export function AdminExamConfigurations() {
 
   if (isLoading) {
     return (
-      <div className="flex justify-center p-20">
-        <Loader2 className="w-10 h-10 text-green-900 animate-spin" />
+      <div className="flex justify-center items-center py-20">
+        <Loader2 className="w-8 h-8 animate-spin text-green-900" />
       </div>
     );
   }
@@ -135,38 +132,42 @@ export function AdminExamConfigurations() {
   const totalFullJuzQuestions = (config.package_a_questions || 0) + (config.package_b_questions || 0);
 
   return (
-    <div className="space-y-6 max-w-2xl mx-auto">
-      <div className="bg-gradient-to-br from-green-900 to-emerald-800 rounded-3xl p-6 sm:p-8 text-white shadow-lg flex items-center gap-4">
-        <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
-          <Settings className="w-6 h-6 text-white" />
-        </div>
-        <div>
-          <h2 className="text-xl sm:text-2xl font-black tracking-tight">Pengaturan Ujian &amp; Kuota Paket Soal</h2>
-          <p className="text-green-100/80 text-sm mt-1">
-            Konfigurasi aturan ujian dan kuota soal Paket A &amp; Paket B secara global.
-          </p>
-        </div>
-      </div>
-
-      <Card className="rounded-3xl border-gray-100 shadow-sm overflow-hidden">
-        <CardContent className="p-6 sm:p-8 space-y-6">
-          <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 sm:p-5 space-y-4">
+    <div className="space-y-6">
+      <Card className="rounded-3xl border-gray-100 bg-white shadow-xl">
+        <CardContent className="p-8 space-y-6">
+          <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
+            <div className="p-2.5 rounded-2xl bg-green-50 text-green-800">
+              <Settings className="w-6 h-6" />
+            </div>
             <div>
-              <h3 className="text-sm font-black text-emerald-950 uppercase tracking-wide">
-                Kuota Soal per Paket (Maksimal Soal per Thalibah)
-              </h3>
-              <p className="text-xs text-emerald-800 mt-1">
-                Ujian 1 Juz penuh (Ujian Seleksi &amp; Ujian Akhir Paket B) menggabungkan kuota Paket A + Paket B. Ujian Akhir setengah juz (Paket A) hanya mengambil kuota Paket A.
-              </p>
+              <h2 className="text-xl font-black text-gray-900">Pengaturan Parameter Ujian Tertulis</h2>
+              <p className="text-xs text-gray-500">Konfigurasi batas kelulusan, timer waktu, kuota soal per paket, dan distribusi acak.</p>
+            </div>
+          </div>
+
+          {/* Quota Setting Card */}
+          <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50/80 via-teal-50/50 to-green-50/80 border border-emerald-200/80 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-black text-emerald-950 flex items-center gap-2">
+                  <span>Distribusi Kuota Soal MCQ per Paket</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-600 text-white">
+                    Sistem 2 Paket
+                  </span>
+                </h3>
+                <p className="text-xs text-emerald-800 mt-0.5">
+                  Ujian 1/2 Juz (Paket A) hanya mengambil soal Paket A. Ujian 1 Juz penuh mengambil gabungan Paket A + Paket B.
+                </p>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-emerald-950">Kuota Soal Paket A (1/2 Juz Awal)</Label>
+                <Label className="text-xs font-bold text-emerald-950">Kuota Paket A (Halaman Depan)</Label>
                 <Input
                   type="number"
-                  min={0}
-                  max={200}
+                  min={1}
+                  max={100}
                   value={config.package_a_questions}
                   onChange={e => handlePackageAChange(parseInt(e.target.value) || 0)}
                   className="rounded-xl bg-white border-emerald-300 focus:border-green-600 focus:ring-green-600 font-bold"
@@ -175,7 +176,7 @@ export function AdminExamConfigurations() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-emerald-950">Kuota Soal Paket B (1/2 Juz Akhir)</Label>
+                <Label className="text-xs font-bold text-emerald-950">Kuota Paket B (Halaman Belakang)</Label>
                 <Input
                   type="number"
                   min={0}
@@ -229,16 +230,44 @@ export function AdminExamConfigurations() {
             </div>
 
             <div className="space-y-2">
-              <Label className="text-sm font-bold text-gray-700">Durasi Ujian (Menit)</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-sm font-bold text-gray-700">Durasi Ujian (Menit)</Label>
+                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${config.enable_timer !== false ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-500'}`}>
+                  {config.enable_timer !== false ? 'Timer Aktif' : 'Timer Nonaktif'}
+                </span>
+              </div>
               <Input 
                 type="number" 
                 min={1}
+                disabled={config.enable_timer === false}
                 value={config.duration_minutes}
                 onChange={e => setConfig({ ...config, duration_minutes: parseInt(e.target.value) || 1 })}
-                className="rounded-xl border-gray-200 focus:border-green-600 focus:ring-green-600"
+                className="rounded-xl border-gray-200 focus:border-green-600 focus:ring-green-600 disabled:opacity-50 disabled:bg-gray-50"
               />
-              <p className="text-xs text-gray-500">Durasi maksimal mengerjakan ujian dalam hitungan menit.</p>
+              <p className="text-xs text-gray-500">
+                {config.enable_timer !== false
+                  ? `Maksimal pengerjaan: ${config.duration_minutes} menit (${(config.duration_minutes / 60).toFixed(1)} jam).`
+                  : 'Timer dinonaktifkan (peserta dapat mengerjakan tanpa batas waktu).'}
+              </p>
             </div>
+          </div>
+
+          {/* Toggle Timer Aktif / Nonaktif */}
+          <div className="pt-4 border-t border-gray-100 flex items-center justify-between p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80">
+            <div className="space-y-1">
+              <Label className="text-sm font-bold text-amber-950 flex items-center gap-2">
+                <Clock className="w-4 h-4 text-amber-600" />
+                <span>Aktifkan Batas Waktu / Countdown Timer</span>
+              </Label>
+              <p className="text-xs text-amber-800">
+                Jika diaktifkan, countdown timer akan berjalan mundur dan otomatis men-submit ujian saat waktu habis. Jika dinonaktifkan, timer ditiadakan sehingga thalibah bebas mengerjakan tanpa batasan waktu.
+              </p>
+            </div>
+            <Checkbox 
+              checked={config.enable_timer !== false}
+              onCheckedChange={v => setConfig({ ...config, enable_timer: !!v })}
+              className="w-5 h-5"
+            />
           </div>
 
           <div className="pt-4 border-t border-gray-100 flex items-center justify-between">

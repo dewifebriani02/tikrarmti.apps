@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { GraduationCap, Calendar, Users, FileText, ArrowLeft, Shield, Settings, PlayCircle } from 'lucide-react';
@@ -15,7 +16,23 @@ import { ExamReminderH1Modal } from '@/components/admin/ExamReminderH1Modal';
 import Link from 'next/link';
 
 export default function AdminExamsPage() {
-  const [activeTab, setActiveTab] = useState('schedules');
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-gray-500">Memuat Manajemen Ujian...</div>}>
+      <AdminExamsContent />
+    </Suspense>
+  );
+}
+
+function AdminExamsContent() {
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(tabParam || 'schedules');
+
+  useEffect(() => {
+    if (tabParam) {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
   const [showImport, setShowImport] = useState(false);
   const [showAddManual, setShowAddManual] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);

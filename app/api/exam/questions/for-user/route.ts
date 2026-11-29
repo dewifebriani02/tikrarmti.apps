@@ -298,7 +298,8 @@ export async function GET(request: NextRequest) {
     const finalPassingScore = getFinalPassingScore(batch);
 
     const finalExamConfig = isFinalExam ? {
-      durationMinutes: 120,
+      durationMinutes: config?.duration_minutes ?? 120,
+      enableTimer: config?.enable_timer !== false,
       maxAttempts: 1,
       passingScore: finalPassingScore,
       autoSubmitOnTimeout: true,
@@ -332,6 +333,7 @@ export async function GET(request: NextRequest) {
       source,
       config: isFinalExam ? finalExamConfig : (config ? {
         durationMinutes: config.duration_minutes,
+        enableTimer: config.enable_timer !== false,
         maxAttempts: config.max_attempts,
         passingScore: config.passing_score,
         autoSubmitOnTimeout: config.auto_submit_on_timeout,
