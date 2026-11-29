@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -110,6 +111,17 @@ function RegisterPageContent() {
     setSavedDataLoaded(false);
   };
 
+  // Server-side failures are set as errors.general, which sits at the top of the form
+  // and is easy to miss from the bottom of the page, so also surface them as a toast.
+  React.useEffect(() => {
+    if (errors.general) {
+      toast.error('Pendaftaran gagal', {
+        description: typeof errors.general === 'string' ? errors.general : JSON.stringify(errors.general),
+        duration: 8000,
+      });
+    }
+  }, [errors.general]);
+
   const handleInputChange = (field: string, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     // Clear error for this field
@@ -202,7 +214,21 @@ function RegisterPageContent() {
     }
 
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+
+    const errorMessages = Object.values(newErrors);
+    if (errorMessages.length > 0) {
+      toast.error('Pendaftaran belum bisa dikirim', {
+        description: errorMessages.slice(0, 5).join('\n') +
+          (errorMessages.length > 5 ? `\n(+${errorMessages.length - 5} isian lain)` : ''),
+        duration: 8000,
+      });
+      // Scroll to the first field with an error so the user sees what's missing
+      requestAnimationFrame(() => {
+        document.querySelector('form p.text-red-500')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+
+    return errorMessages.length === 0;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -385,7 +411,7 @@ function RegisterPageContent() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             {/* Error Message */}
             {errors.general && (
               <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded whitespace-pre-line">
@@ -687,6 +713,20 @@ function RegisterPageContent() {
               <p className="text-gray-500 text-xs mt-1 italic">Untuk memastikan Ukhti bukan robot</p>
               {errors.mathAnswer && <p className="text-red-500 text-sm mt-1">{errors.mathAnswer}</p>}
             </div>
+
+            {/* Validation summary (visible next to the submit button) */}
+            {Object.values(errors).some(Boolean) && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded text-sm" role="alert">
+                <p className="font-medium mb-1">Mohon lengkapi/perbaiki isian berikut:</p>
+                <ul className="list-disc pl-5 space-y-0.5">
+                  {Object.entries(errors)
+                    .filter(([, msg]) => msg)
+                    .map(([field, msg]) => (
+                      <li key={field}>{typeof msg === 'string' ? msg : JSON.stringify(msg)}</li>
+                    ))}
+                </ul>
+              </div>
+            )}
 
             {/* Submit Button */}
             <Button
