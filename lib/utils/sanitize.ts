@@ -114,6 +114,14 @@ export function sanitizePhone(input: string | null | undefined, countryCode?: st
     // If no country code in input but country is selected, add it
     const country = getCountryCodeByName(countryCode);
     if (country) {
+      const dialDigits = country.dialCode.replace('+', '');
+      // Drop the national trunk prefix (0852... -> 852...) so we never build +62085...
+      sanitized = sanitized.replace(/^0+/, '');
+      // Drop a country code typed without '+' (62852... -> 852...); only for multi-digit
+      // dial codes so e.g. US numbers starting with 1 are left alone
+      if (dialDigits.length >= 2 && sanitized.startsWith(dialDigits) && sanitized.length - dialDigits.length >= 8) {
+        sanitized = sanitized.slice(dialDigits.length);
+      }
       sanitized = country.dialCode + sanitized;
     }
   } else {
