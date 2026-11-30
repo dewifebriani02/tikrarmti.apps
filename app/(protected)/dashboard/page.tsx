@@ -6,6 +6,7 @@ import {
   clearClientCachesAndRedirect,
   isChunkLoadError,
 } from '@/lib/chunk-recovery';
+import { WaContactBanner } from '@/components/WaContactBanner';
 
 function DashboardLoadingSkeleton() {
   return (
@@ -87,5 +88,10 @@ const DashboardContent = dynamic(
 );
 
 export default function Dashboard() {
-  return <DashboardContent />;
+  return (
+    <>
+      <WaContactBanner />
+      <DashboardContent />
+    </>
+  );
 }

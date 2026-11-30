@@ -113,6 +113,7 @@ interface ActiveThalibah {
   examCloseDateFormatted?: string | null;
   hasCompletedWrittenExam?: boolean;
   hasSubmittedTestimonial?: boolean;
+  hasSavedContact?: boolean;
 }
 
 const INDIVIDUAL_TEMPLATES = [
@@ -831,11 +832,12 @@ export default function AdminWhatsAppPage() {
   // Broadcast state
   const [batches, setBatches] = useState<BatchInfo[]>([]);
   const [selectedBatchId, setSelectedBatchId] = useState<string>('');
-  const [recipientFilter, setRecipientFilter] = useState<'all' | 'missing_written_exam' | 'missing_testimonial'>('all');
-  const [filterCounts, setFilterCounts] = useState<{ all: number; missing_written_exam: number; missing_testimonial: number }>({
+  const [recipientFilter, setRecipientFilter] = useState<'all' | 'missing_written_exam' | 'missing_testimonial' | 'missing_saved_contact'>('all');
+  const [filterCounts, setFilterCounts] = useState<{ all: number; missing_written_exam: number; missing_testimonial: number; missing_saved_contact: number }>({
     all: 0,
     missing_written_exam: 0,
     missing_testimonial: 0,
+    missing_saved_contact: 0,
   });
   const [recipients, setRecipients] = useState<ActiveThalibah[]>([]);
   const [isLoadingRecipients, setIsLoadingRecipients] = useState(false);
@@ -1071,7 +1073,7 @@ export default function AdminWhatsAppPage() {
   // Fetch batches & recipients from v_active_thalibah
   const fetchRecipients = async (
     batchId?: string,
-    filterOverride?: 'all' | 'missing_written_exam' | 'missing_testimonial'
+    filterOverride?: 'all' | 'missing_written_exam' | 'missing_testimonial' | 'missing_saved_contact'
   ) => {
     setIsLoadingRecipients(true);
     try {
@@ -1118,12 +1120,12 @@ export default function AdminWhatsAppPage() {
   };
 
   useEffect(() => {
-    let initFilter: 'all' | 'missing_written_exam' | 'missing_testimonial' = 'all';
+    let initFilter: 'all' | 'missing_written_exam' | 'missing_testimonial' | 'missing_saved_contact' = 'all';
     let initBatchId: string | undefined = undefined;
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const f = params.get('filter');
-      if (f === 'missing_written_exam' || f === 'missing_testimonial' || f === 'all') {
+      if (f === 'missing_written_exam' || f === 'missing_testimonial' || f === 'missing_saved_contact' || f === 'all') {
         initFilter = f;
         setRecipientFilter(f);
       }
@@ -1190,7 +1192,7 @@ export default function AdminWhatsAppPage() {
     fetchRecipients(batchId, recipientFilter);
   };
 
-  const handleRecipientFilterChange = (nextFilter: 'all' | 'missing_written_exam' | 'missing_testimonial') => {
+  const handleRecipientFilterChange = (nextFilter: 'all' | 'missing_written_exam' | 'missing_testimonial' | 'missing_saved_contact') => {
     setRecipientFilter(nextFilter);
     fetchRecipients(selectedBatchId, nextFilter);
   };
@@ -2012,11 +2014,14 @@ export default function AdminWhatsAppPage() {
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center justify-between">
                       <span>Filter Target Penerima *</span>
+                      <a href="/admin/whatsapp/kontak" className="text-[11px] font-semibold normal-case text-emerald-700 underline">
+                        Lihat status simpan nomor MTI
+                      </a>
                       <span className="text-[11px] text-gray-500 font-normal">
                         Menampilkan {recipients.length} dari {filterCounts.all} thalibah aktif
                       </span>
                     </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                       <button
                         type="button"
                         onClick={() => handleRecipientFilterChange('all')}
@@ -2057,6 +2062,20 @@ export default function AdminWhatsAppPage() {
                         <div className="text-xs font-bold">Belum Kirim Testimoni</div>
                         <div className="text-[11px] text-amber-800 font-semibold mt-0.5">
                           {filterCounts.missing_testimonial} Thalibah Belum Isi
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRecipientFilterChange('missing_saved_contact')}
+                        className={`p-3 rounded-2xl border text-left transition-all ${
+                          recipientFilter === 'missing_saved_contact'
+                            ? 'border-rose-500 bg-rose-50 text-rose-950 font-bold ring-1 ring-rose-500'
+                            : 'border-gray-200 hover:bg-gray-50 text-gray-700'
+                        }`}
+                      >
+                        <div className="text-xs font-bold">Belum Simpan Nomor MTI</div>
+                        <div className="text-[11px] text-rose-800 font-semibold mt-0.5">
+                          {filterCounts.missing_saved_contact} Thalibah Belum Simpan
                         </div>
                       </button>
                     </div>

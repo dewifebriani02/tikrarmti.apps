@@ -3,6 +3,7 @@ import { ApiResponses } from '@/lib/api-responses';
 import { whatsappService } from '@/lib/services/whatsapp';
 import { formatIndonesianDate } from '@/lib/services/exam-reminder';
 import { query } from '@/lib/db';
+import { ensureWaContactColumn } from '@/lib/wa-contact';
 
 export const dynamic = 'force-dynamic';
 
@@ -135,6 +136,13 @@ export async function GET(request: Request) {
     );
     const submittedTestiSet = new Set<string>(submittedTestiRows.map((r: any) => r.user_id));
 
+    // Ambil daftar user_id yang sudah mengonfirmasi menyimpan nomor WhatsApp MTI
+    await ensureWaContactColumn();
+    const { rows: savedContactRows } = await query(
+      `SELECT id FROM users WHERE wa_contact_saved_at IS NOT NULL`
+    );
+    const savedContactSet = new Set<string>(savedContactRows.map((r: any) => r.id));
+
     const enrichedRecipients = baseRecipients.map((r) => {
       const meta = batchMetaMap.get(r.batchId);
       const hasCompletedWrittenExam = completedWrittenSet.has(r.userId);
@@ -146,6 +154,7 @@ export async function GET(request: Request) {
         examCloseDateFormatted: meta?.examCloseLabel || 'Sabtu, 5 Desember 2026 pukul 00:00 WIB',
         hasCompletedWrittenExam,
         hasSubmittedTestimonial,
+        hasSavedContact: savedContactSet.has(r.userId),
       };
     });
 
@@ -153,11 +162,13 @@ export async function GET(request: Request) {
       all: enrichedRecipients.length,
       missing_written_exam: enrichedRecipients.filter((r) => !r.hasCompletedWrittenExam).length,
       missing_testimonial: enrichedRecipients.filter((r) => !r.hasSubmittedTestimonial).length,
+      missing_saved_contact: enrichedRecipients.filter((r) => !r.hasSavedContact).length,
     };
 
     const filteredRecipients = enrichedRecipients.filter((r) => {
       if (filter === 'missing_written_exam') return !r.hasCompletedWrittenExam;
       if (filter === 'missing_testimonial') return !r.hasSubmittedTestimonial;
+      if (filter === 'missing_saved_contact') return !r.hasSavedContact;
       return true;
     });
 

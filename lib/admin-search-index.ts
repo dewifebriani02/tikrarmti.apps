@@ -50,6 +50,7 @@ export const ADMIN_SEARCH_ITEMS: AdminSearchItem[] = [
   { label: 'Manajemen Users', href: '/admin/users', group: 'Pengaturan & Data', description: 'Cari user, ubah role, reset password', keywords: ['user', 'pengguna', 'role', 'peran', 'reset password', 'lupa password', 'akun', 'email', 'gabung akun', 'merge'] },
   { label: 'WhatsApp Inbox & Broadcast', href: '/admin/whatsapp', group: 'Pengaturan & Data', keywords: ['whatsapp', 'wa', 'broadcast', 'bc', 'pesan', 'inbox', 'kirim pesan'] },
   { label: 'WhatsApp Broadcast', href: '/admin/whatsapp?tab=broadcast', group: 'Pengaturan & Data', keywords: ['broadcast', 'bc', 'kirim massal', 'pesan massal'] },
+  { label: 'Status Simpan Nomor WhatsApp MTI', href: '/admin/whatsapp/kontak', group: 'Pengaturan & Data', description: 'Siapa yang sudah/belum menyimpan nomor 4240', keywords: ['simpan nomor', 'kontak', 'nomor 4240', 'blokir', 'diblokir', 'spam', 'belum simpan'] },
   { label: 'WhatsApp Pesan Otomatis', href: '/admin/whatsapp?tab=auto', group: 'Pengaturan & Data', keywords: ['pesan otomatis', 'auto message', 'reminder'] },
   { label: 'Request Fitur & Tiket AI', href: '/admin/dev-tickets', group: 'Pengaturan & Data', keywords: ['tiket', 'request fitur', 'bug', 'laporan error', 'dev ticket'] },
   { label: 'Pengaturan FAQ', href: '/admin/pengaturan/faq', group: 'Pengaturan & Data', keywords: ['faq', 'bantuan', 'pertanyaan'] },
