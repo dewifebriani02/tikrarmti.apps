@@ -256,7 +256,6 @@ NEXT_PUBLIC_SENTRY_DSN="..."
 
 | Tool | Versi | Catatan |
 |---|---|---|
-| @sentry/nextjs | ^10.32.1 | Error tracking |
 | react-hot-toast | ^2.6.0 | Toast (legacy) |
 | sonner | ^2.0.7 | Toast (current) |
 

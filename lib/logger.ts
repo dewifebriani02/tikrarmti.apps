@@ -1,6 +1,5 @@
 import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
-import * as Sentry from '@sentry/nextjs';
 
 export interface LogEntry {
   user_id?: string;
@@ -255,7 +254,7 @@ export interface LogErrorContext extends Record<string, any> {
 /**
  * Robust error logging function
  *
- * Sends error to Sentry AND stores in system_logs table
+ * Stores the error in the system_logs table
  *
  * @param error - Error object
  * @param context - Additional context information
@@ -302,43 +301,12 @@ export const logError = async (
     context: enhancedContext,
   })
 
-  let sentryId: string | undefined
+  // Sentry integration was removed (it was never configured: no DSN, no init).
+  // sentryId stays in the return shape / DB columns for backward compatibility.
+  const sentryId: string | undefined = undefined
   let dbId: string | undefined
 
-  // 1. Send to Sentry (if configured)
-  if (process.env.NEXT_PUBLIC_SENTRY_DSN && process.env.NODE_ENV !== 'development') {
-    try {
-      // Set user context if available
-      if (context.userId) {
-        Sentry.setUser({
-          id: context.userId,
-          email: context.userEmail,
-          role: Array.isArray(context.userRole) ? context.userRole.join(',') : context.userRole,
-        })
-      }
-
-      // Capture exception with context
-      sentryId = Sentry.captureException(errorObj, {
-        level: severity.toLowerCase() as Sentry.SeverityLevel,
-        tags: {
-          errorType,
-          function: context.function || 'unknown',
-          requestPath: context.requestPath || 'unknown',
-        },
-        extra: {
-          ...context,
-          timestamp: enhancedContext.timestamp,
-        },
-      })
-
-      // Clear user context after capture
-      Sentry.setUser(null)
-    } catch (sentryError) {
-      console.error('[Sentry] Failed to send error:', sentryError)
-    }
-  }
-
-  // 2. Store in system_logs table
+  // Store in system_logs table
   try {
     const supabaseAdmin = createSupabaseAdmin()
 
