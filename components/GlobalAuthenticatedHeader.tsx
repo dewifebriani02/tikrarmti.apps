@@ -17,12 +17,14 @@ import {
   RefreshCw,
   Trash2,
   Globe,
+  Search,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { LogoutConfirmModal } from '@/components/LogoutConfirmModal';
 import { PersonaSwitcher } from '@/components/PersonaSwitcher';
 import { getPersonaLabel } from '@/lib/roles';
 import { formatDynamicNit } from '@/lib/nit';
+import { AdminFeatureSearch } from '@/components/AdminFeatureSearch';
 
 interface GlobalAuthenticatedHeaderProps {
   onMenuToggle?: () => void;
@@ -343,6 +345,22 @@ export default function GlobalAuthenticatedHeader({
           {/* Right Section - Actions & Profile */}
           <div className="flex items-center space-x-2 md:space-x-3">
 
+
+            {/* Admin feature search (Ctrl/Cmd + K) */}
+            {isMounted && isAdminAccount && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('open-admin-search'))}
+                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-gray-700 bg-white hover:bg-gray-50 border border-gray-300/80 rounded-lg transition-colors shadow-2xs cursor-pointer"
+                  title="Cari fitur admin (Ctrl/Cmd + K)"
+                >
+                  <Search className="w-4 h-4 text-gray-600 shrink-0" />
+                  <span>Cari Fitur</span>
+                </button>
+                <AdminFeatureSearch />
+              </>
+            )}
 
             {/* Quick Landing Page Button for Admin */}
             {isMounted && isAdminAccount && (
