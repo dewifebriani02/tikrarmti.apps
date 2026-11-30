@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, Suspense } from 'react';
+import { FormattedQuestionText } from '@/components/exam/FormattedQuestionText';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'react-hot-toast';
@@ -21,6 +22,16 @@ interface SectionResult {
   percentage: number;
 }
 
+interface ReviewItem {
+  questionId: string;
+  number: number;
+  section_title: string;
+  question_text: string;
+  userAnswer: string;
+  correctAnswer: string;
+  isCorrect: boolean;
+}
+
 interface ExamResult {
   attempt: {
     id: string;
@@ -37,6 +48,7 @@ interface ExamResult {
     }>;
   };
   sections: SectionResult[];
+  review?: ReviewItem[];
   overall_percentage: number;
   passing_score?: number;
   passed: boolean;
@@ -65,6 +77,7 @@ function ExamResultsContent() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [result, setResult] = useState<ExamResult | null>(null);
+  const [showAllReview, setShowAllReview] = useState(false);
 
   const source = searchParams.get('source') || '';
   const batchId = searchParams.get('batchId') || '';
@@ -301,6 +314,69 @@ function ExamResultsContent() {
             })}
           </div>
         </div>
+
+        {/* Answer Review: which questions were wrong */}
+        {result.review && result.review.length > 0 && (() => {
+          const wrongItems = result.review.filter((r) => !r.isCorrect);
+          const visibleItems = showAllReview ? result.review : wrongItems;
+          return (
+            <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
+                  <XCircle className="w-5 h-5 text-red-500" />
+                  Soal yang Salah ({wrongItems.length})
+                </h2>
+                <button
+                  onClick={() => setShowAllReview((v) => !v)}
+                  className="text-sm text-green-700 hover:underline"
+                >
+                  {showAllReview ? 'Tampilkan yang salah saja' : 'Tampilkan semua soal'}
+                </button>
+              </div>
+
+              {visibleItems.length === 0 ? (
+                <p className="text-sm text-green-700">Masyaa Allah, semua jawaban Ukhti benar.</p>
+              ) : (
+                <div className="space-y-4">
+                  {visibleItems.map((item) => (
+                    <div
+                      key={item.questionId}
+                      className={`rounded-lg border p-4 ${
+                        item.isCorrect ? 'border-green-200 bg-green-50/50' : 'border-red-200 bg-red-50/50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 mb-2 text-xs text-gray-600">
+                        <span className="font-semibold">Soal {item.number}</span>
+                        <span>•</span>
+                        <span>{item.section_title}</span>
+                        {item.isCorrect ? (
+                          <CheckCircle className="w-4 h-4 text-green-600 ml-auto" />
+                        ) : (
+                          <XCircle className="w-4 h-4 text-red-600 ml-auto" />
+                        )}
+                      </div>
+                      <FormattedQuestionText text={item.question_text} className="mb-3" />
+                      <div className="text-sm space-y-1">
+                        <p>
+                          <span className="text-gray-600">Jawaban Ukhti: </span>
+                          <span className={item.isCorrect ? 'font-medium text-green-700' : 'font-medium text-red-700'}>
+                            {item.userAnswer || '(kosong)'}
+                          </span>
+                        </p>
+                        {!item.isCorrect && (
+                          <p>
+                            <span className="text-gray-600">Jawaban benar: </span>
+                            <span className="font-medium text-green-700">{item.correctAnswer}</span>
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Pass/Fail Message */}
         <div

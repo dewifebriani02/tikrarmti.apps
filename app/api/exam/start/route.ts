@@ -6,6 +6,7 @@ import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { logger } from '@/lib/logger-secure';
 import { getRequiredExamJuz, selectExamQuestionsByQuota } from '@/lib/exam-utils';
+import { getEffectiveChosenJuz } from '@/lib/exam-registration';
 
 const supabaseAdmin = createSupabaseAdmin();
 
@@ -99,14 +100,19 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Final exam follows the juz confirmed during daftar ulang; selection exam keeps the registration juz
+    const effectiveChosenJuz = isFinalExam
+      ? await getEffectiveChosenJuz(supabaseAdmin, user.id, registration)
+      : registration.chosen_juz;
+
     // Verify that this juz exam is required for their chosen juz
     const requiredJuz = isFinalExam
-      ? parseInt(registration.chosen_juz?.match(/\d+/)?.[0] || "0", 10)
+      ? parseInt(effectiveChosenJuz?.match(/\d+/)?.[0] || "0", 10)
       : getRequiredExamJuz(registration.chosen_juz);
 
     if (requiredJuz !== juz_number) {
       return NextResponse.json({
-        error: `Exam not required. Your chosen juz (${registration.chosen_juz}) ${requiredJuz ? `requires Juz ${requiredJuz} exam` : 'does not require an exam'}`
+        error: `Exam not required. Your chosen juz (${effectiveChosenJuz}) ${requiredJuz ? `requires Juz ${requiredJuz} exam` : 'does not require an exam'}`
       }, { status: 400 });
     }
 
@@ -204,7 +210,7 @@ export async function POST(request: NextRequest) {
     }
 
     const sampledForCount = selectExamQuestionsByQuota(activeQuestions || [], {
-      chosenJuz: registration.chosen_juz,
+      chosenJuz: effectiveChosenJuz,
       isFinalExam,
       config
     });

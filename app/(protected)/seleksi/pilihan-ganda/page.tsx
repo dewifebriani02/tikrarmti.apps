@@ -385,13 +385,15 @@ function PilihanGandaContent() {
   };
 
   const handleSubmit = async (isAutoSubmit = false) => {
-    // Soal tidak wajib diisi, hanya beri peringatan
-    if (!isAutoSubmit && Object.keys(answers).length < questions.length) {
-      const unanswered = questions.length - Object.keys(answers).length;
-      const confirmSubmit = confirm(
-        `${unanswered} soal belum diisi. Apakah ukhti yakin ingin submit?`
-      );
-      if (!confirmSubmit) return;
+    // Semua soal wajib dijawab sebelum submit manual (auto-submit saat waktu habis tetap diizinkan)
+    if (!isAutoSubmit) {
+      const firstUnanswered = questions.findIndex(q => !answers[q.id]);
+      if (firstUnanswered !== -1) {
+        const unanswered = questions.filter(q => !answers[q.id]).length;
+        setCurrentQuestion(firstUnanswered);
+        alert(`Masih ada ${unanswered} soal yang belum dijawab. Semua soal wajib dijawab sebelum dikirim.`);
+        return;
+      }
     }
 
     setIsSubmitting(true);
@@ -944,7 +946,8 @@ function PilihanGandaContent() {
                   ) : (
                     <Button
                       onClick={() => handleSubmit(false)}
-                      disabled={isSubmitting || submitStatus === 'success'}
+                      disabled={isSubmitting || submitStatus === 'success' || questions.some(q => !answers[q.id])}
+                      title={questions.some(q => !answers[q.id]) ? 'Jawab semua soal terlebih dahulu' : undefined}
                       className="bg-green-600 hover:bg-green-700"
                     >
                       {isSubmitting ? (

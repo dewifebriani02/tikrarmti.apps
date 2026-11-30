@@ -48,6 +48,31 @@ export async function POST(request: NextRequest) {
     const examType = attempt.exam_type === 'final-exam' ? 'final-exam' : 'selection';
     const isFinalExam = examType === 'final-exam';
 
+    // Final exam: every question must be answered before it can be submitted
+    if (isFinalExam) {
+      const savedIds: string[] = Array.isArray(attempt.answers)
+        ? attempt.answers.map((a: any) => a?.questionId).filter(Boolean)
+        : [];
+      const answeredIds = new Set(
+        answers
+          .filter(a => typeof a.answer === 'string' && a.answer.trim() !== '')
+          .map(a => a.questionId)
+      );
+      const requiredIds = savedIds.length > 0 ? savedIds : null;
+      const requiredCount = requiredIds ? requiredIds.length : (attempt.total_questions || 0);
+      const missing = requiredIds
+        ? requiredIds.filter(id => !answeredIds.has(id)).length
+        : Math.max(0, requiredCount - answeredIds.size);
+
+      if (missing > 0) {
+        return NextResponse.json({
+          error: 'Masih ada soal yang belum dijawab',
+          details: `${missing} soal belum dijawab. Semua soal wajib dijawab sebelum ujian dikirim.`,
+          unanswered: missing
+        }, { status: 400 });
+      }
+    }
+
     // Get all questions for this juz
     const { data: questions, error: questionsError } = await supabaseAdmin
       .from('exam_questions')

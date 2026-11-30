@@ -6,6 +6,7 @@ import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { logger } from '@/lib/logger-secure';
 import { getRequiredExamJuz } from '@/lib/exam-utils';
+import { getEffectiveChosenJuz } from '@/lib/exam-registration';
 import { ExamEligibility } from '@/types/exam';
 
 const supabaseAdmin = createSupabaseAdmin();
@@ -58,7 +59,8 @@ export async function GET(request: NextRequest) {
     const isFinalExam = source === "final-exam";
 
     if (isFinalExam) {
-      const chosenJuz = registration.chosen_juz;
+      // Final exam follows the juz confirmed during daftar ulang (falls back to registration)
+      const chosenJuz = await getEffectiveChosenJuz(supabaseAdmin, user.id, registration);
       const targetJuzNum = parseInt(chosenJuz?.match(/\d+/)?.[0] || "0", 10);
       if (targetJuzNum < 1 || targetJuzNum > 30) {
         return NextResponse.json({

@@ -121,10 +121,32 @@ export async function GET(
       passingScore = config?.passing_score ?? 70;
     }
 
+    // Per-question review (final exam only): lets the thalibah see which answers were wrong
+    let review: any[] | undefined;
+    if (attempt.exam_type === 'final-exam') {
+      const questionMap = new Map<string, any>(questions.map((q: any) => [q.id, q]));
+      review = (attempt.answers || [])
+        .map((a: any, index: number) => {
+          const q = questionMap.get(a.questionId);
+          if (!q) return null;
+          return {
+            questionId: q.id,
+            number: index + 1,
+            section_title: q.section_title,
+            question_text: q.question_text,
+            userAnswer: a.answer || '',
+            correctAnswer: q.correct_answer || '',
+            isCorrect: !!a.isCorrect
+          };
+        })
+        .filter(Boolean);
+    }
+
     return NextResponse.json({
       result: {
         attempt,
         sections,
+        review,
         overall_percentage: attempt.score,
         passing_score: passingScore,
         passed: attempt.score >= passingScore

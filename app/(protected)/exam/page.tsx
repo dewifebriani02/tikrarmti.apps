@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'react-hot-toast';
@@ -50,10 +50,57 @@ function ExamContent() {
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [elapsedTime, setElapsedTime] = useState(0);
   const [showIntro, setShowIntro] = useState(true);
+  const [draftReady, setDraftReady] = useState(false);
+  const [autosaveStatus, setAutosaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const latestDraftRef = useRef<{ attemptId: string; payload: { questionId: string; answer: string }[] } | null>(null);
 
   useEffect(() => {
     checkEligibilityAndLoadExam();
   }, []);
+
+  // Persist answers (and the exact served question list) so the exam can be resumed
+  const saveDraft = useCallback(async (keepalive = false) => {
+    const draft = latestDraftRef.current;
+    if (!draft) return;
+    try {
+      setAutosaveStatus('saving');
+      const res = await fetch('/api/exam/attempts', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive,
+        body: JSON.stringify({
+          source: 'final-exam',
+          attemptId: draft.attemptId,
+          batchId: batchId || undefined,
+          answers: draft.payload,
+        }),
+      });
+      setAutosaveStatus(res.ok ? 'saved' : 'error');
+    } catch {
+      setAutosaveStatus('error');
+    }
+  }, [batchId]);
+
+  // Debounced autosave whenever answers change (only for the final exam)
+  useEffect(() => {
+    if (!draftReady || !attempt || source !== 'final-exam') return;
+    latestDraftRef.current = {
+      attemptId: attempt.id,
+      payload: questions.map((q) => ({ questionId: q.id, answer: answers[q.id] || '' })),
+    };
+    const timer = setTimeout(() => { saveDraft(); }, 1200);
+    return () => clearTimeout(timer);
+  }, [answers, draftReady, attempt, questions, source, saveDraft]);
+
+  // Flush pending draft when the tab is hidden or closed
+  useEffect(() => {
+    if (source !== 'final-exam') return;
+    const flush = () => {
+      if (document.visibilityState === 'hidden') saveDraft(true);
+    };
+    document.addEventListener('visibilitychange', flush);
+    return () => document.removeEventListener('visibilitychange', flush);
+  }, [source, saveDraft]);
 
   // Timer effect
   useEffect(() => {
@@ -114,11 +161,12 @@ function ExamContent() {
         if (startResult.attempt.answers && Array.isArray(startResult.attempt.answers) && startResult.attempt.answers.length > 0) {
           const existingAnswers: Record<string, string> = {};
           startResult.attempt.answers.forEach((ans: ExamAnswer) => {
-            existingAnswers[ans.questionId] = ans.answer;
+            if (ans.answer) existingAnswers[ans.questionId] = ans.answer;
           });
           setAnswers(existingAnswers);
-          setShowIntro(false);
+          if (Object.keys(existingAnswers).length > 0) setShowIntro(false);
         }
+        setDraftReady(true);
       } else {
         toast.error('Failed to load questions');
         router.push(source === 'final-exam' ? '/ujian?tab=akhir' : '/perjalanan-saya');
@@ -167,13 +215,14 @@ function ExamContent() {
   const handleSubmitExam = async () => {
     if (!attempt) return;
 
-    // Check if all questions are answered
-    const unansweredCount = questions.filter((q) => !answers[q.id]).length;
-    if (unansweredCount > 0) {
-      const confirmed = window.confirm(
-        `You have ${unansweredCount} unanswered questions. Are you sure you want to submit?`
-      );
-      if (!confirmed) return;
+    // All questions must be answered before the exam can be submitted
+    const firstUnansweredIndex = questions.findIndex((q) => !answers[q.id]);
+    if (firstUnansweredIndex !== -1) {
+      const unansweredCount = questions.filter((q) => !answers[q.id]).length;
+      setShowSubmitConfirm(false);
+      setCurrentQuestionIndex(firstUnansweredIndex);
+      toast.error(`Masih ada ${unansweredCount} soal yang belum dijawab. Semua soal wajib dijawab sebelum dikirim.`);
+      return;
     }
 
     try {
@@ -319,6 +368,15 @@ function ExamContent() {
                 <span className="font-medium text-green-600">{answeredCount}</span>
                 <span className="text-gray-400"> / {questions.length}</span>
               </div>
+              {source === 'final-exam' && autosaveStatus !== 'idle' && (
+                <span
+                  className={`text-xs ${
+                    autosaveStatus === 'saving' ? 'text-blue-600' : autosaveStatus === 'saved' ? 'text-green-600' : 'text-red-600'
+                  }`}
+                >
+                  {autosaveStatus === 'saving' ? 'Menyimpan...' : autosaveStatus === 'saved' ? 'Tersimpan otomatis' : 'Gagal menyimpan'}
+                </span>
+              )}
             </div>
           </div>
 
@@ -396,6 +454,18 @@ function ExamContent() {
             })}
           </div>
 
+          {answeredCount < questions.length && currentQuestionIndex === questions.length - 1 && (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+              <span>Masih ada {questions.length - answeredCount} soal yang belum dijawab. Semua soal wajib dijawab sebelum dikirim.</span>
+              <button
+                onClick={() => setCurrentQuestionIndex(Math.max(0, questions.findIndex((q) => !answers[q.id])))}
+                className="font-semibold underline"
+              >
+                Ke soal yang belum dijawab
+              </button>
+            </div>
+          )}
+
           {/* Navigation */}
           <div className="flex items-center justify-between mt-8 pt-6 border-t border-gray-200">
             <button
@@ -410,7 +480,9 @@ function ExamContent() {
             {currentQuestionIndex === questions.length - 1 ? (
               <button
                 onClick={() => setShowSubmitConfirm(true)}
-                className="flex items-center gap-2 px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition"
+                disabled={answeredCount < questions.length}
+                title={answeredCount < questions.length ? 'Jawab semua soal terlebih dahulu' : undefined}
+                className="flex items-center gap-2 px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Send className="w-4 h-4" />
                 Submit Exam

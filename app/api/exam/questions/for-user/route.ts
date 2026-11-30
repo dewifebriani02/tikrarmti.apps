@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { selectExamQuestionsByQuota, shuffleArray } from '@/lib/exam-utils';
+import { getEffectiveChosenJuz } from '@/lib/exam-registration';
 
 const supabaseAdmin = createSupabaseAdmin();
 
@@ -143,7 +144,10 @@ export async function GET(request: NextRequest) {
     }
 
     // Determine required exam juz based on chosen_juz
-    const chosenJuz = registration.chosen_juz;
+    // Final exam follows the juz confirmed during daftar ulang (falls back to registration)
+    const chosenJuz = isFinalExam
+      ? await getEffectiveChosenJuz(supabaseAdmin, user.id, registration)
+      : registration.chosen_juz;
     let requiredJuzNumber: number | null = null;
 
     if (isFinalExam) {
@@ -262,6 +266,34 @@ export async function GET(request: NextRequest) {
         error: 'No questions available',
         details: `Belum ada soal yang sesuai untuk juz ${requiredJuzNumber}`
       }, { status: 404 });
+    }
+
+    // Resume: an in-progress final exam keeps the exact question set (and order) that was
+    // saved by autosave, instead of drawing a fresh random sample on every page load.
+    if (isFinalExam && !isReview) {
+      const { data: draftAttempt } = await supabaseAdmin
+        .from('exam_attempts')
+        .select('answers')
+        .eq('user_id', user.id)
+        .eq('registration_id', registration.id)
+        .eq('exam_type', 'final-exam')
+        .eq('juz_number', requiredJuzNumber)
+        .eq('status', 'in_progress')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const savedIds: string[] = Array.isArray(draftAttempt?.answers)
+        ? draftAttempt!.answers.map((a: any) => a?.questionId).filter(Boolean)
+        : [];
+
+      if (savedIds.length > 0) {
+        const byId = new Map<string, any>((questions as any[]).map((q: any) => [q.id, q]));
+        const savedQuestions = savedIds.map((id) => byId.get(id)).filter(Boolean);
+        if (savedQuestions.length === savedIds.length) {
+          processedQuestions = savedQuestions;
+        }
+      }
     }
 
     // Shuffle options within each question and remove correct answer data to prevent cheating

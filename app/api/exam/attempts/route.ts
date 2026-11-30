@@ -3,6 +3,7 @@ import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { logger } from '@/lib/logger-secure';
 import { getRequiredExamJuz, selectExamQuestionsByQuota } from '@/lib/exam-utils';
+import { getEffectiveChosenJuz } from '@/lib/exam-registration';
 
 const supabaseAdmin = createSupabaseAdmin();
 
@@ -172,7 +173,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const chosenJuz = registration.chosen_juz;
+    // Final exam follows the juz confirmed during daftar ulang (falls back to registration)
+    const chosenJuz = isFinalExam
+      ? await getEffectiveChosenJuz(supabaseAdmin, user.id, registration)
+      : registration.chosen_juz;
     const examJuzNumber = isFinalExam
       ? parseInt(chosenJuz?.match(/\d+/)?.[0] || '0', 10)
       : getRequiredExamJuz(chosenJuz);
@@ -515,6 +519,81 @@ export async function GET(request: NextRequest) {
   }
 }
 
+// Autosave for the final (written) exam.
+// Stores every served question (empty answer for unanswered ones) so that a resumed
+// attempt keeps the exact same question set and order, plus the answers given so far.
+async function saveFinalExamDraft(userId: string, body: any) {
+  const attemptId = typeof body.attemptId === 'string' ? body.attemptId : null;
+
+  if (!attemptId) {
+    return NextResponse.json({
+      error: 'Invalid request',
+      details: 'attemptId is required for final exam autosave'
+    }, { status: 400 });
+  }
+
+  const { data: attempt, error: attemptError } = await supabaseAdmin
+    .from('exam_attempts')
+    .select('id, user_id, exam_type, status, juz_number')
+    .eq('id', attemptId)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (attemptError || !attempt || attempt.exam_type !== 'final-exam') {
+    return NextResponse.json({ error: 'Exam attempt not found' }, { status: 404 });
+  }
+
+  if (attempt.status !== 'in_progress') {
+    return NextResponse.json({
+      error: 'Exam already submitted',
+      details: 'Ujian sudah dikirim dan tidak dapat diubah'
+    }, { status: 400 });
+  }
+
+  const { data: questions, error: questionsError } = await supabaseAdmin
+    .from('exam_questions')
+    .select('id')
+    .eq('juz_number', attempt.juz_number)
+    .eq('is_active', true);
+
+  if (questionsError || !questions) {
+    return NextResponse.json({ error: 'Failed to fetch questions' }, { status: 500 });
+  }
+
+  const validIds = new Set(questions.map((q: any) => q.id));
+  const seen = new Set<string>();
+  const draftAnswers: { questionId: string; answer: string; isCorrect: null }[] = [];
+
+  for (const a of body.answers) {
+    if (!a || typeof a.questionId !== 'string' || !validIds.has(a.questionId) || seen.has(a.questionId)) continue;
+    seen.add(a.questionId);
+    draftAnswers.push({
+      questionId: a.questionId,
+      answer: typeof a.answer === 'string' ? a.answer : '',
+      isCorrect: null // Not graded in draft mode
+    });
+  }
+
+  const { error: updateError } = await supabaseAdmin
+    .from('exam_attempts')
+    .update({ answers: draftAnswers, updated_at: new Date().toISOString() })
+    .eq('id', attemptId);
+
+  if (updateError) {
+    logger.error('Error saving final exam draft', { error: updateError, attemptId });
+    return NextResponse.json({
+      error: 'Failed to save draft',
+      details: updateError.message
+    }, { status: 500 });
+  }
+
+  return NextResponse.json({
+    message: 'Draft saved',
+    attemptId,
+    answersCount: draftAnswers.filter(a => a.answer !== '').length
+  });
+}
+
 // PUT: Save draft answers (autosave) for selection exam
 export async function PUT(request: NextRequest) {
   try {
@@ -552,6 +631,11 @@ export async function PUT(request: NextRequest) {
         error: 'Invalid request',
         details: 'answers array is required'
       }, { status: 400 });
+    }
+
+    // Final (written) exam drafts are tied to an explicit attempt created by /api/exam/start
+    if (body.source === 'final-exam') {
+      return await saveFinalExamDraft(user.id, body);
     }
 
     // Get user's registration
