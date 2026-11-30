@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { query } from '@/lib/db';
+import { ensureTestimonialSocialTables } from '@/lib/testimonial-social';
 
 export async function GET(request: NextRequest) {
   try {
@@ -8,6 +9,8 @@ export async function GET(request: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    await ensureTestimonialSocialTables();
 
     const sql = `
       SELECT 
@@ -18,6 +21,9 @@ export async function GET(request: NextRequest) {
         t.program_name,
         t.created_at,
         t.is_approved,
+        (SELECT COUNT(*)::int FROM testimonial_likes l WHERE l.testimonial_id = t.id::text) AS like_count,
+        EXISTS (SELECT 1 FROM testimonial_likes l WHERE l.testimonial_id = t.id::text AND l.user_id = $1) AS liked_by_me,
+        (SELECT COUNT(*)::int FROM testimonial_comments c WHERE c.testimonial_id = t.id::text) AS comment_count,
         CASE WHEN u.id IS NOT NULL THEN
           json_build_object(
             'full_name', u.full_name,
@@ -30,7 +36,7 @@ export async function GET(request: NextRequest) {
       ORDER BY t.created_at DESC;
     `;
 
-    const { rows } = await query(sql);
+    const { rows } = await query(sql, [user.id]);
 
     return NextResponse.json({
       success: true,

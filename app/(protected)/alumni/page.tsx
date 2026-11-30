@@ -24,6 +24,7 @@ import Link from 'next/link';
 import { Button } from "@/components/ui/button";
 import { cn } from '@/lib/utils';
 import { formatBatchBadge } from '@/lib/utils/batch-label';
+import { TestimonialSocial } from '@/components/TestimonialSocial';
 
 interface Testimonial {
   id: string;
@@ -32,6 +33,9 @@ interface Testimonial {
   batch_name?: string | null;
   is_approved: boolean;
   created_at: string;
+  like_count?: number;
+  liked_by_me?: boolean;
+  comment_count?: number;
   user?: {
     full_name: string;
     kota: string | null;
@@ -665,6 +669,13 @@ export default function AlumniPage() {
                       <p className="text-gray-700 text-xs italic leading-relaxed">
                         &ldquo;{t.content}&rdquo;
                       </p>
+
+                      <TestimonialSocial
+                        testimonialId={String(t.id)}
+                        initialLikeCount={t.like_count ?? 0}
+                        initialLiked={!!t.liked_by_me}
+                        initialCommentCount={t.comment_count ?? 0}
+                      />
                     </Card>
                   );
                 })}
