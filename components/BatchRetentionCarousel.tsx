@@ -50,7 +50,9 @@ export function BatchRetentionCarousel({
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const finished = batches.filter((b) => !b.isOpening && b.batchStatus !== 'open');
+    const finished = batches.filter(
+      (b) => !b.isOpening && ['closed', 'completed', 'finished'].includes(b.batchStatus)
+    );
     if (finished.length === 0) return;
     const latest = finished.reduce((a, b) => (b.batchNumber > a.batchNumber ? b : a));
     const card = el.querySelector<HTMLElement>(`[data-batch-id="${latest.batchId}"]`);
@@ -98,7 +100,7 @@ export function BatchRetentionCarousel({
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {batches.map((item) => {
-            const isBatchOngoing = item.batchStatus === 'open';
+            const isBatchOngoing = ['open', 'ongoing'].includes(item.batchStatus);
             const isOpening = item.isOpening;
 
             return (
