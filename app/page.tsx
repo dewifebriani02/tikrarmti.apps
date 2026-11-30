@@ -158,7 +158,7 @@ export default async function Home() {
           <div className="mb-3 sm:mb-4">
             <Badge className="bg-emerald-900 hover:bg-emerald-850 text-white border-0 px-4 sm:px-6 py-2 sm:py-2.5 text-xs sm:text-sm font-bold shadow-lg tracking-wide inline-flex items-center gap-2">
               <Crown className="w-4 h-4 text-amber-300" />
-              <span>Markaz Pembelajaran Tahfidz & Murojaah Qur&apos;an</span>
+              <span>Markaz Tikrar Indonesia</span>
             </Badge>
           </div>
 
