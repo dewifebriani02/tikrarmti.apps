@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { 
@@ -45,6 +45,17 @@ export function BatchRetentionCarousel({
     const delta = direction === 'left' ? -cardWidth : cardWidth;
     scrollRef.current.scrollLeft += delta;
   };
+
+  // Default view: the most recently finished batch (not the oldest one on the far left)
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const finished = batches.filter((b) => !b.isOpening && b.batchStatus !== 'open');
+    if (finished.length === 0) return;
+    const latest = finished.reduce((a, b) => (b.batchNumber > a.batchNumber ? b : a));
+    const card = el.querySelector<HTMLElement>(`[data-batch-id="${latest.batchId}"]`);
+    if (card) el.scrollLeft = Math.max(0, card.offsetLeft - el.offsetLeft - 4);
+  }, [batches]);
 
   return (
     <div className="space-y-6">
@@ -93,6 +104,7 @@ export function BatchRetentionCarousel({
             return (
               <div
                 key={item.batchId}
+                data-batch-id={item.batchId}
                 className="w-[310px] sm:w-[350px] shrink-0 snap-start snap-always"
               >
                 <Card
@@ -132,7 +144,7 @@ export function BatchRetentionCarousel({
                     </CardTitle>
                   </CardHeader>
 
-                  <CardContent className="p-5 space-y-3.5 text-xs flex-1 flex flex-col justify-between">
+                  <CardContent className="p-4 space-y-2 text-xs flex-1 flex flex-col justify-start">
                     {isOpening ? (
                       /* Content khusus Batch yang sedang dibuka (Batch 4) */
                       <div className="space-y-4 py-2">
@@ -174,7 +186,7 @@ export function BatchRetentionCarousel({
                       </div>
                     ) : (
                       /* Content Batch Berjalan & Selesai: 4 Tahapan Funnel */
-                      <div className="space-y-3">
+                      <div className="space-y-2">
                         {/* Tahap 1: Pendaftar */}
                         <div className="p-2.5 bg-gray-50 rounded-2xl border border-gray-150 space-y-1">
                           <div className="flex items-center justify-between text-gray-600 font-medium">

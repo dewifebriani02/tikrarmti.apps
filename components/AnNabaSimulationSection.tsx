@@ -155,7 +155,7 @@ export function AnNabaSimulationSection() {
   const remaining = Math.max(0, TARGET_COUNT - count);
 
   return (
-    <section id="simulasi" className="py-20 sm:py-24 bg-gradient-to-b from-white via-emerald-50/40 to-white">
+    <section id="simulasi" className="py-12 sm:py-16 bg-gradient-to-b from-white via-emerald-50/40 to-white">
       <div className="container mx-auto px-4 sm:px-6 max-w-5xl">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-12">

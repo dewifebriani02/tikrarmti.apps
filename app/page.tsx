@@ -21,6 +21,7 @@ import {
   GraduationCap,
   Layers,
   MapPin,
+  Globe,
   CheckCircle2,
   ArrowRight,
   TrendingUp,
@@ -50,7 +51,8 @@ export default async function Home() {
     totalKursiBatch: 346,
     totalMuallimah: 48,
     totalHalaqah: 82,
-    totalKota: 223
+    totalKota: 223,
+    totalNegara: 5
   };
 
   let batchesData: BatchProgramData[] = [];
@@ -102,7 +104,8 @@ export default async function Home() {
         (SELECT COUNT(*) FROM pendaftaran_tikrar_tahfidz WHERE selection_status IN ('selected', 'passed')) as total_kursi,
         (SELECT COUNT(*) FROM users WHERE role = 'muallimah') as total_muallimah,
         (SELECT COUNT(*) FROM halaqah) as total_halaqah,
-        (SELECT COUNT(DISTINCT kota) FROM users WHERE kota IS NOT NULL AND kota != '') as total_kota;
+        (SELECT COUNT(DISTINCT kota) FROM users WHERE kota IS NOT NULL AND kota != '') as total_kota,
+        (SELECT COUNT(DISTINCT LOWER(TRIM(negara))) FROM users WHERE negara IS NOT NULL AND TRIM(negara) != '') as total_negara;
     `);
     if (kpiRes.rows && kpiRes.rows[0]) {
       const row = kpiRes.rows[0];
@@ -111,7 +114,8 @@ export default async function Home() {
         totalKursiBatch: Number(row.total_kursi) || 346,
         totalMuallimah: Number(row.total_muallimah) || 48,
         totalHalaqah: Number(row.total_halaqah) || 82,
-        totalKota: Number(row.total_kota) || 223
+        totalKota: Number(row.total_kota) || 223,
+        totalNegara: Number(row.total_negara) || 5
       };
     }
 
@@ -194,7 +198,7 @@ export default async function Home() {
               asChild
               variant="outline"
               size="lg"
-              className="border-2 border-emerald-900 text-emerald-950 hover:bg-emerald-50 px-8 sm:px-11 py-5 sm:py-6 text-base sm:text-lg font-bold rounded-2xl transition-all duration-300 hover:scale-105 shadow-md hover:shadow-lg group"
+              className="border-2 border-emerald-900 text-emerald-950 hover:bg-emerald-50 hover:text-emerald-950 px-8 sm:px-11 py-5 sm:py-6 text-base sm:text-lg font-bold rounded-2xl transition-all duration-300 hover:scale-105 shadow-md hover:shadow-lg group"
             >
               <Link href="/metode" className="flex items-center gap-3">
                 <Star className="w-5 h-5 text-amber-600 group-hover:rotate-12 transition-transform duration-300" />
@@ -205,7 +209,7 @@ export default async function Home() {
               asChild
               variant="ghost"
               size="lg"
-              className="text-emerald-900 hover:bg-emerald-50/80 px-6 sm:px-8 py-5 sm:py-6 text-base font-semibold rounded-2xl transition-all duration-300 hover:scale-105"
+              className="text-emerald-900 hover:bg-emerald-50/80 hover:text-emerald-950 px-6 sm:px-8 py-5 sm:py-6 text-base font-semibold rounded-2xl transition-all duration-300 hover:scale-105"
             >
               <a href="#program" className="flex items-center gap-2">
                 <BookOpen className="w-5 h-5 text-emerald-700" />
@@ -216,7 +220,7 @@ export default async function Home() {
               asChild
               variant="outline"
               size="lg"
-              className="border-2 border-emerald-300 bg-emerald-50/90 text-emerald-900 hover:bg-emerald-100 px-6 sm:px-8 py-5 sm:py-6 text-base font-bold rounded-2xl transition-all duration-300 hover:scale-105 shadow-sm group"
+              className="border-2 border-emerald-300 bg-emerald-50/90 text-emerald-900 hover:bg-emerald-100 hover:text-emerald-950 px-6 sm:px-8 py-5 sm:py-6 text-base font-bold rounded-2xl transition-all duration-300 hover:scale-105 shadow-sm group"
             >
               <Link href="/faq" className="flex items-center gap-2.5">
                 <HelpCircle className="w-5 h-5 text-emerald-700 group-hover:rotate-12 transition-transform" />
@@ -226,11 +230,11 @@ export default async function Home() {
           </div>
 
           {/* Quick Login Bar */}
-          <div className="inline-flex items-center gap-3 bg-white/90 backdrop-blur border border-emerald-100 shadow-sm rounded-full px-5 py-2.5 text-sm text-gray-700">
+          <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 bg-white/90 backdrop-blur border border-emerald-100 shadow-sm rounded-2xl sm:rounded-full px-5 py-2.5 text-sm text-gray-700 text-center">
             <span>Sudah memiliki akun thalibah/mu&apos;allimah?</span>
             <Link
               href="/login"
-              className="font-bold text-emerald-900 hover:text-emerald-700 inline-flex items-center gap-1 hover:underline underline-offset-2"
+              className="font-bold text-emerald-900 hover:text-emerald-700 inline-flex items-center gap-1 whitespace-nowrap hover:underline underline-offset-2"
             >
               <span>Masuk di sini</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -255,7 +259,7 @@ export default async function Home() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4 max-w-6xl mx-auto">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 max-w-6xl mx-auto">
             
             {/* Metric 1: Thalibah Pernah Belajar */}
             <div className="bg-white rounded-2xl p-4 sm:p-5 border border-emerald-200/80 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
@@ -338,7 +342,7 @@ export default async function Home() {
             </div>
 
             {/* Metric 5: Sebaran Kota */}
-            <div className="col-span-2 md:col-span-1 bg-white rounded-2xl p-4 sm:p-5 border border-rose-200/80 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+            <div className="bg-white rounded-2xl p-4 sm:p-5 border border-rose-200/80 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
               <div className="absolute top-0 right-0 w-16 h-16 bg-rose-50 rounded-bl-full -z-0 pointer-events-none group-hover:bg-rose-100 transition-colors"></div>
               <div className="flex items-center gap-2 mb-2 relative z-10">
                 <div className="p-2 rounded-xl bg-rose-100 text-rose-900">
@@ -357,19 +361,39 @@ export default async function Home() {
               </div>
             </div>
 
+            {/* Metric 6: Sebaran Negara */}
+            <div className="bg-white rounded-2xl p-4 sm:p-5 border border-sky-200/80 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+              <div className="absolute top-0 right-0 w-16 h-16 bg-sky-50 rounded-bl-full -z-0 pointer-events-none group-hover:bg-sky-100 transition-colors"></div>
+              <div className="flex items-center gap-2 mb-2 relative z-10">
+                <div className="p-2 rounded-xl bg-sky-100 text-sky-900">
+                  <Globe className="w-4 h-4 sm:w-5 sm:h-5" />
+                </div>
+                <span className="text-[11px] font-bold text-sky-900 uppercase tracking-wider">Sebaran Negara</span>
+              </div>
+              <div className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight relative z-10">
+                {kpiStats.totalNegara.toLocaleString('id-ID')}
+              </div>
+              <p className="text-[11px] text-gray-500 mt-1 relative z-10">
+                Negara asal thalibah
+              </p>
+              <div className="mt-2 text-[10px] font-semibold text-sky-800 bg-sky-50 rounded-md px-2 py-0.5 inline-block">
+                Dari Seluruh Dunia
+              </div>
+            </div>
+
           </div>
         </div>
       </section>
 
       {/* 4 Pillars Section */}
-      <section className="py-20 sm:py-24 bg-gray-50" id="program">
+      <section className="py-12 sm:py-16 bg-gray-50" id="program">
         <div className="container mx-auto px-4 sm:px-6">
-          <div className="text-center max-w-3xl mx-auto mb-14">
+          <div className="text-center max-w-3xl mx-auto mb-10">
             <span className="text-[11px] font-extrabold uppercase tracking-widest text-emerald-800 bg-emerald-100/80 px-3.5 py-1.5 rounded-full border border-emerald-200">
               Kurikulum Berjenjang & Terstruktur
             </span>
             <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-emerald-950 mt-3 tracking-tight">
-              4 Pilar Layanan Markaz Tikrar
+              4 Pilar Layanan Markaz Tikrar Indonesia
             </h2>
             <p className="text-base sm:text-lg text-gray-600 mt-2.5 leading-relaxed">
               Pilihan program pembelajaran Al-Qur&apos;an yang disesuaikan dengan kesiapan, target capaian hafalan, dan kebutuhan thalibah.
@@ -561,7 +585,7 @@ export default async function Home() {
       </section>
 
       {/* Program Retention & Completion Analytics (Tikrar Tahfidz) */}
-      <section className="py-16 sm:py-20 bg-white border-b border-gray-150/70" id="analisis-program">
+      <section className="py-12 sm:py-14 bg-white border-b border-gray-150/70" id="analisis-program">
         <div className="container mx-auto px-4 sm:px-6">
           <div className="text-center max-w-3xl mx-auto mb-8">
             <Badge className="bg-amber-100 text-amber-900 border border-amber-300 font-extrabold text-[11px] px-3.5 py-1 rounded-full uppercase tracking-widest mb-3">
@@ -582,7 +606,7 @@ export default async function Home() {
       </section>
 
       {/* Simple Journey Section - Retained */}
-      <section className="py-24 bg-gray-50/60" id="alur">
+      <section className="py-14 sm:py-16 bg-gray-50/60" id="alur">
         <div className="container mx-auto px-6">
           <div className="text-center mb-16">
             <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold mb-4 text-emerald-950 tracking-tight">
@@ -647,14 +671,14 @@ export default async function Home() {
 
       {/* Testimonials Section - Retained */}
       {testimonials && testimonials.length > 0 && (
-        <section id="testimoni" className="py-24 bg-gradient-to-b from-white to-[#F4F7F5]">
+        <section id="testimoni" className="py-12 sm:py-16 bg-gradient-to-b from-white to-[#F4F7F5]">
           <div className="container mx-auto px-4 sm:px-6">
-            <div className="text-center max-w-3xl mx-auto mb-16">
+            <div className="text-center max-w-3xl mx-auto mb-10">
               <span className="bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider">
                 Kisah Inspiratif Thalibah MTI
               </span>
               <h2 className="text-3xl sm:text-4xl font-extrabold text-emerald-950 mt-4 tracking-tight">
-                Apa Kata Alumni Markaz Tikrar?
+                Apa Kata Alumni Markaz Tikrar Indonesia?
               </h2>
               <p className="text-gray-600 mt-2.5 leading-relaxed text-sm sm:text-base">
                 Simak pengalaman luar biasa dari para thalibah yang telah menyelesaikan program hafalan di MTI menggunakan Metode Tikrar 40x.

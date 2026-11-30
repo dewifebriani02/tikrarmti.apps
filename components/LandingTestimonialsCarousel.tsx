@@ -330,7 +330,7 @@ export function LandingTestimonialsCarousel({ testimonials }: { testimonials: Te
               <Sparkles className="w-4.5 h-4.5 text-amber-300 animate-pulse flex-shrink-0" />
               <div>
                 <h3 className="font-extrabold text-sm sm:text-base tracking-tight">Kisah Inspiratif Alumni</h3>
-                <p className="text-[10px] sm:text-xs text-emerald-100/90 font-medium mt-0.5">Ulasan dan testimoni lengkap alumni program Markaz Tikrar</p>
+                <p className="text-[10px] sm:text-xs text-emerald-100/90 font-medium mt-0.5">Ulasan dan testimoni lengkap alumni program Markaz Tikrar Indonesia</p>
               </div>
             </div>
 

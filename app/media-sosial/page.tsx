@@ -69,14 +69,14 @@ const SOCIAL_MEDIA_ICONS = [
     url: 'https://t.me/markaztikrar_id',
     icon: Send,
     color: 'hover:text-sky-600 hover:bg-sky-50 text-sky-600',
-    ariaLabel: 'Telegram Markaz Tikrar',
+    ariaLabel: 'Telegram Markaz Tikrar Indonesia',
   },
   {
     name: 'Email',
     url: 'mailto:markaztikrarindonesia@gmail.com',
     icon: Mail,
     color: 'hover:text-amber-600 hover:bg-amber-50 text-amber-700',
-    ariaLabel: 'Email Markaz Tikrar',
+    ariaLabel: 'Email Markaz Tikrar Indonesia',
   },
 ];
 
@@ -417,7 +417,7 @@ export default function MediaSosialPage() {
         {/* Quick Link Generator / Copy Profile */}
         <div className="p-4 rounded-2xl bg-white/70 border border-slate-200 text-center space-y-2">
           <p className="text-xs text-slate-500 font-medium">
-            Simpan &amp; bagikan tautan profil resmi Markaz Tikrar:
+            Simpan &amp; bagikan tautan profil resmi Markaz Tikrar Indonesia:
           </p>
           <div className="inline-flex items-center gap-2 p-1 pl-3 bg-slate-100 rounded-xl border border-slate-200 text-xs text-slate-700 font-mono">
             <span>markaztikrar.id/media-sosial</span>

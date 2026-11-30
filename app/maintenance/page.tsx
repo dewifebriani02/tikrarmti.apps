@@ -2,7 +2,7 @@ import { Metadata } from 'next'
 import { Wrench } from 'lucide-react'
 
 export const metadata: Metadata = {
-  title: 'Maintenance - Markaz Tikrar',
+  title: 'Maintenance - Markaz Tikrar Indonesia',
   description: 'Aplikasi sedang dalam perbaikan',
 }
 
