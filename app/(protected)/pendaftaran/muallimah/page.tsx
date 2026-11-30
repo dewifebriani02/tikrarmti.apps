@@ -1386,7 +1386,7 @@ function MuallimahRegistrationContent() {
               <div className="p-4 rounded-xl border border-teal-200 bg-gradient-to-r from-teal-50/70 to-emerald-50/50 space-y-2.5 mt-4">
                 <div className="flex items-center gap-2">
                   <span className="text-xl">🌸</span>
-                  <h4 className="text-sm font-bold text-teal-950">Fokus Program Kelas Gratis & Sarana Kelas Berbayar</h4>
+                  <h4 className="text-sm font-bold text-teal-950">Fokus Program Kelas Gratis</h4>
                 </div>
                 <div className="text-xs text-teal-900 leading-relaxed space-y-1.5">
                   <p>
@@ -1394,9 +1394,6 @@ function MuallimahRegistrationContent() {
                   </p>
                   <p>
                     • <strong>Kelas Pra-Tikrar (Gratis):</strong> Pendaftaran pengajar berdasarkan pilihan <strong>Metode</strong> (Nuroniyah, Iqra Firdaus, Metode Asy Syafi&apos;i). Fokus utama kelas gratis ini adalah <strong>perbaikan makhorijul huruf</strong> dan <strong>shifatul huruf</strong> serta motivasi rutin mendengarkan murottal.
-                  </p>
-                  <p className="text-teal-800 pt-1 border-t border-teal-200/60">
-                    💡 <em>Kelas gratis ini sekaligus menjadi sarana ta&apos;aruf & promosi bagi Mu&apos;allimah untuk menawarkan kelas-kelas berbayar lanjutan (seperti Nuroniyah, Tajwid intensif, dll.) dalam grup kecil berakad periode tertentu (misal 6–7 bulan) setelah tholibah merasa cocok belajar bersama Ukhti.</em>
                   </p>
                 </div>
               </div>
