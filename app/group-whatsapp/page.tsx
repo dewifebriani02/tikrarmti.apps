@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MessageCircle, ExternalLink, ShieldCheck } from 'lucide-react';
 
-const WA_GROUP_URL = 'https://chat.whatsapp.com/G2RLlmkfS0hDXz0xqcwIrU?mode=gi_t';
+import { WA_GROUP_TIKRAR_URL as WA_GROUP_URL } from '@/lib/wa-group-links';
 
 export default function GroupWhatsappRedirectPage() {
   const [countdown, setCountdown] = useState(2);
