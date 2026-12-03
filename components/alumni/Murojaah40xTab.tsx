@@ -91,6 +91,7 @@ export function Murojaah40xTab({ isAlumni = true }: Murojaah40xTabProps) {
   const [selectedRoundDetails, setSelectedRoundDetails] = useState<Murojaah40xLog | null>(null);
   const [isWarriorModalOpen, setIsWarriorModalOpen] = useState(false);
   const [undoing, setUndoing] = useState(false);
+  const [restricted, setRestricted] = useState(false);
 
   // Form states
   const [selectedMethods, setSelectedMethods] = useState<MurojaahMethod[]>(['pasangan']);
@@ -107,6 +108,8 @@ export function Murojaah40xTab({ isAlumni = true }: Murojaah40xTabProps) {
       const json = await res.json();
       if (res.ok && json.success) {
         setData(json.data);
+      } else if (res.status === 403 && json.restricted) {
+        setRestricted(true);
       } else {
         toast.error(json.error || 'Gagal memuat progres murojaah');
       }
@@ -295,6 +298,19 @@ export function Murojaah40xTab({ isAlumni = true }: Murojaah40xTabProps) {
       <div className="py-24 text-center space-y-3">
         <div className="w-10 h-10 border-3 border-emerald-800 border-t-transparent rounded-full animate-spin mx-auto" />
         <p className="text-xs text-gray-500 font-medium">Memuat data Murojaah 40x...</p>
+      </div>
+    );
+  }
+
+  if (restricted) {
+    return (
+      <div className="bg-white border border-emerald-100 rounded-2xl p-8 text-center space-y-3 shadow-sm">
+        <div className="text-4xl">🛡️</div>
+        <h2 className="text-lg font-bold text-emerald-900">Muraja&apos;ah 40x belum dibuka untuk umum</h2>
+        <p className="text-sm text-gray-600 max-w-md mx-auto">
+          Saat ini fitur Muraja&apos;ah 40x dan Murojaah Warrior khusus untuk thalibah, alumni, dan muallimah MTI.
+          Insya Allah akan dibuka untuk umum setelah alur infaq siap.
+        </p>
       </div>
     );
   }

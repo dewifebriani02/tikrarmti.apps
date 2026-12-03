@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { canAccessMurojaah40x, MUROJAAH_RESTRICTED_MESSAGE } from '@/lib/murojaah-access';
 import { query, queryOne } from '@/lib/db';
 import { MurojaahMethod, MurojaahSegment } from '@/types/database';
 import { parseBlokField } from '@/lib/blok';
@@ -93,6 +94,13 @@ export async function GET(request: NextRequest) {
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    if (!(await canAccessMurojaah40x(user))) {
+      return NextResponse.json(
+        { success: false, error: MUROJAAH_RESTRICTED_MESSAGE, restricted: true },
+        { status: 403 }
+      );
     }
 
     const { searchParams } = new URL(request.url);
@@ -349,6 +357,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
+    if (!(await canAccessMurojaah40x(user))) {
+      return NextResponse.json(
+        { success: false, error: MUROJAAH_RESTRICTED_MESSAGE, restricted: true },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     const { 
       progress_id, 
@@ -530,6 +545,13 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
+    if (!(await canAccessMurojaah40x(user))) {
+      return NextResponse.json(
+        { success: false, error: MUROJAAH_RESTRICTED_MESSAGE, restricted: true },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
 
     // Branch 1: Edit an existing round log (methods, completed_at, notes)
@@ -653,6 +675,13 @@ export async function DELETE(request: NextRequest) {
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    if (!(await canAccessMurojaah40x(user))) {
+      return NextResponse.json(
+        { success: false, error: MUROJAAH_RESTRICTED_MESSAGE, restricted: true },
+        { status: 403 }
+      );
     }
 
     const { searchParams } = new URL(request.url);

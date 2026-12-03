@@ -104,13 +104,11 @@ export async function GET(request: NextRequest) {
         ) || null
       : allMyTestimonials[0] || null;
 
-    // Only enforce pre-registration testimonial gate for closed/completed past batches
-    // when the user has not submitted any testimonial yet.
-    const hasClosedPastBatch = eligibleRegs.some(
-      (r: any) => r.batch_status === 'closed' || (r.end_date && new Date(r.end_date) < new Date())
-    );
-    const requiresTestimonialBeforeRegister =
-      hasClosedPastBatch && !isAdmin && allMyTestimonials.length === 0;
+    // Pre-registration testimonial gate: every eligible alumni batch (e.g. Batch 2 and
+    // Batch 3, including Batch 3 while ongoing) must have its own testimonial before the
+    // alumnus can register again. Admins are exempt.
+    const missingTestimonialBatches = eligibleBatches.filter((b) => !b.testimonial);
+    const requiresTestimonialBeforeRegister = !isAdmin && missingTestimonialBatches.length > 0;
 
     return NextResponse.json({
       isAlumni: isAlumnus,
@@ -121,6 +119,7 @@ export async function GET(request: NextRequest) {
       pastTestimonials: allMyTestimonials,
       hasAnyTestimonial: allMyTestimonials.length > 0,
       requiresTestimonialBeforeRegister,
+      missingTestimonialBatches: missingTestimonialBatches.map((b) => b.batchName),
     });
   } catch (error: any) {
     console.error('[Alumni Testimonial My GET] Server error:', error);

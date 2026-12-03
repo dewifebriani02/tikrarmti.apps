@@ -320,7 +320,7 @@ export function AnNabaSimulationSection() {
                     </p>
                   </div>
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
-                    <Link href="/register" className="w-full sm:w-auto">
+                    <Link href="/login" className="w-full sm:w-auto">
                       <Button className="w-full sm:w-auto bg-emerald-900 hover:bg-emerald-950 text-white font-bold px-6 py-5 rounded-xl shadow-md flex items-center justify-center gap-2">
                         <span>Lanjut Daftar Program MTI</span>
                         <ArrowRight className="w-4 h-4 text-amber-300" />

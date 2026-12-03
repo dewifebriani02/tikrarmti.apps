@@ -11,6 +11,7 @@ import { Search, Filter, CheckCircle2, Clock, User, Award, MessageSquare, Save, 
 import { toast } from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { formatMuallimahName } from '@/lib/roles';
+import { FinalExamBulkTulisanTable } from '@/components/admin/FinalExamBulkTulisanTable';
 
 interface Registration {
   id: string;
@@ -42,6 +43,7 @@ export function FinalExamParticipants() {
   const [search, setSearch] = useState('');
   const [selectedReg, setSelectedReg] = useState<Registration | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'table'>('list');
 
   const [gradingData, setGradingData] = useState({
     score_lisan: 0,
@@ -141,7 +143,7 @@ export function FinalExamParticipants() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* List Column */}
-      <div className="lg:col-span-2 space-y-4">
+      <div className={cn('space-y-4', viewMode === 'table' ? 'lg:col-span-3' : 'lg:col-span-2')}>
         <div className="flex flex-col sm:flex-row gap-3 mb-6">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -153,6 +155,27 @@ export function FinalExamParticipants() {
             />
           </div>
           
+          <div className="flex rounded-xl border border-gray-200 bg-white p-0.5 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={cn('px-3 py-2 rounded-lg', viewMode === 'list' ? 'bg-green-900 text-white' : 'text-gray-500')}
+            >
+              Daftar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('table');
+                setSelectedReg(null);
+                if (selectedBatch === 'all') setSelectedBatch('batch_1_2');
+              }}
+              className={cn('px-3 py-2 rounded-lg', viewMode === 'table' ? 'bg-green-900 text-white' : 'text-gray-500')}
+            >
+              Tabel Nilai Tulisan
+            </button>
+          </div>
+
           <div className="w-full sm:w-60">
             <Select value={selectedBatch} onValueChange={setSelectedBatch}>
               <SelectTrigger className="rounded-xl border-gray-200 bg-white">
@@ -177,6 +200,8 @@ export function FinalExamParticipants() {
           <div className="flex justify-center p-20">
             <Loader2 className="w-10 h-10 text-green-900 animate-spin" />
           </div>
+        ) : viewMode === 'table' ? (
+          <FinalExamBulkTulisanTable registrations={filtered} onSaved={fetchRegistrations} />
         ) : sorted.length > 0 ? (
           <div className="space-y-3">
             {sorted.map((reg) => (
@@ -248,7 +273,7 @@ export function FinalExamParticipants() {
       </div>
 
       {/* Grading Column */}
-      <div className="lg:col-span-1">
+      <div className={cn('lg:col-span-1', viewMode === 'table' && 'hidden')}>
         {selectedReg ? (
           <Card className="rounded-3xl border border-gray-100 bg-white shadow-xl sticky top-24 overflow-hidden animate-fadeInRight">
             <div className="bg-gradient-to-br from-green-900 to-emerald-800 p-6 text-white">
