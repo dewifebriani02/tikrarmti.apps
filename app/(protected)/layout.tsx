@@ -1,5 +1,6 @@
 import { getCurrentUser } from '@/lib/auth';
 import { queryOne } from '@/lib/db';
+import { canAccessMurojaah40x } from '@/lib/murojaah-access';
 import { redirect } from 'next/navigation';
 import ProtectedClientLayout from './ProtectedClientLayout';
 import { validateEnv, getOwnerEmails } from '@/lib/env';
@@ -52,10 +53,14 @@ export default async function ProtectedLayout({
   const normalizedRole = distinctRoles.includes(primaryRole) ? primaryRole : 'calon_thalibah';
 
   // 3. FREEZE APPLICATION GUARD: Check if the app is frozen (maintenance mode)
-  const freezeSetting = await queryOne(
-    'SELECT value FROM system_settings WHERE key = $1',
-    ['app_is_frozen']
-  );
+  const [freezeSetting, canAccessMurojaah] = await Promise.all([
+    queryOne('SELECT value FROM system_settings WHERE key = $1', ['app_is_frozen']),
+    canAccessMurojaah40x({
+      id: userData.id,
+      role: userData.role,
+      roles: distinctRoles,
+    }),
+  ]);
 
   if (freezeSetting && freezeSetting.value?.frozen) {
     if (primaryRank < ADMIN_RANK) {
@@ -89,6 +94,7 @@ export default async function ProtectedLayout({
         full_name: userData.full_name || userData.email?.split('@')[0] || '',
         primaryRole: normalizedRole,
         roles: distinctRoles,
+        canAccessMurojaah,
         avatar_url: userData.avatar_url,
         whatsapp: userData.whatsapp,
         telegram: userData.telegram,

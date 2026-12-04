@@ -41,6 +41,7 @@ export interface User {
   current_tikrar_batch?: Batch;
   student_id_number?: string;
   current_juz?: string;
+  canAccessMurojaah?: boolean;
   // Extended profile fields
   nama_kunyah?: string;
   negara?: string;

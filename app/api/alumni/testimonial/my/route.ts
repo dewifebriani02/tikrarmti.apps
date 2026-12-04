@@ -46,7 +46,10 @@ export async function GET(request: NextRequest) {
 
     const { rows: eligibleRegs } = await query(ELIGIBLE_REGS_SQL, [user.id]);
 
-    const isAdmin = (user.roles || []).includes('admin') || user.role === 'admin';
+    const isAdmin =
+      (user.roles || []).some((r: string) => r === 'admin' || r === 'super_admin') ||
+      user.role === 'admin' ||
+      user.role === 'super_admin';
     const isAlumnus = eligibleRegs.length > 0;
 
     const { rows: allMyTestimonials } = await query(
@@ -104,10 +107,16 @@ export async function GET(request: NextRequest) {
         ) || null
       : allMyTestimonials[0] || null;
 
-    // Pre-registration testimonial gate: every eligible alumni batch (e.g. Batch 2 and
-    // Batch 3, including Batch 3 while ongoing) must have its own testimonial before the
-    // alumnus can register again. Admins are exempt.
-    const missingTestimonialBatches = eligibleBatches.filter((b) => !b.testimonial);
+    // Pre-registration testimonial gate: every eligible alumni batch from Batch 2 onward
+    // (Batch 2 and Batch 3, including Batch 3 while ongoing) must have its own testimonial
+    // before the alumnus can register again. Batch 1 (2025) is optional so Batch 1 alumni
+    // who already filled Batch 2/3 testimonials are not falsely blocked. Admins are exempt.
+    const missingTestimonialBatches = eligibleBatches.filter((b) => {
+      if (b.testimonial) return false;
+      const numMatch = b.batchName.match(/batch\s*(\d+)/i);
+      const batchNum = numMatch ? parseInt(numMatch[1], 10) : 99;
+      return batchNum >= 2;
+    });
     const requiresTestimonialBeforeRegister = !isAdmin && missingTestimonialBatches.length > 0;
 
     return NextResponse.json({
@@ -151,7 +160,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Rating harus berupa angka antara 1 sampai 5' }, { status: 400 });
     }
 
-    const isAdmin = (user.roles || []).includes('admin') || user.role === 'admin';
+    const isAdmin =
+      (user.roles || []).some((r: string) => r === 'admin' || r === 'super_admin') ||
+      user.role === 'admin' ||
+      user.role === 'super_admin';
     const { rows: eligibleRegs } = await query(ELIGIBLE_REGS_SQL, [user.id]);
 
     // Strictly reject users without any approved/graduated registration in an ongoing/closed batch

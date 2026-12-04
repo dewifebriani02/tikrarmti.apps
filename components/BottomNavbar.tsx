@@ -5,9 +5,15 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, Compass, BookOpen, FileText, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/hooks/useAuth';
+import { usePersona } from '@/hooks/usePersona';
+import { canShowMurojaahClient } from '@/lib/murojaah-access-client';
 
 export default function BottomNavbar() {
   const pathname = usePathname();
+  const { user } = useAuth();
+  const { activePersona } = usePersona();
+  const showMurojaah = canShowMurojaahClient(user as any, activePersona);
 
   const navItems = [
     {
@@ -31,11 +37,15 @@ export default function BottomNavbar() {
       icon: FileText,
       href: "/tashih",
     },
-    {
-      label: "Murajaah",
-      icon: RotateCcw,
-      href: "/murojaah",
-    },
+    ...(showMurojaah
+      ? [
+          {
+            label: "Murajaah",
+            icon: RotateCcw,
+            href: "/murojaah",
+          },
+        ]
+      : []),
   ];
 
   const isActive = (href: string) => {

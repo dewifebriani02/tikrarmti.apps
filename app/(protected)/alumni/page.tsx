@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from '@/lib/utils';
 import { formatBatchBadge } from '@/lib/utils/batch-label';
 import { TestimonialSocial } from '@/components/TestimonialSocial';
+import { canShowMurojaahClient } from '@/lib/murojaah-access-client';
 
 interface Testimonial {
   id: string;
@@ -273,6 +274,7 @@ export default function AlumniPage() {
       </div>
 
       {/* 3. Banner Link Cepat ke Muraja'ah 40x */}
+      {(isAlumni || isAdmin || canShowMurojaahClient(user as any)) && (
       <div className="p-3.5 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-100/80 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm">
         <div className="flex items-center gap-2.5">
           <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -293,6 +295,7 @@ export default function AlumniPage() {
           </Button>
         </Link>
       </div>
+      )}
 
       {/* 4. Sub-Tabs: Testimoni vs Database Alumni */}
       <div className="flex items-center gap-2 p-1 bg-gray-100 rounded-2xl">

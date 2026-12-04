@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { canAccessMurojaah40x } from '@/lib/murojaah-access';
 
 export async function GET() {
   try {
@@ -16,6 +17,8 @@ export async function GET() {
       }, { status: 401 });
     }
 
+    const canAccessMurojaah = await canAccessMurojaah40x(user);
+
     const userResponse = {
       id: user.id,
       email: user.email,
@@ -23,6 +26,7 @@ export async function GET() {
       nama_kunyah: user.nama_kunyah,
       roles: user.roles || (user.role ? [user.role] : ['thalibah']),
       role: user.role,
+      canAccessMurojaah,
       avatar_url: user.avatar_url,
       created_at: user.created_at,
       whatsapp: user.whatsapp,

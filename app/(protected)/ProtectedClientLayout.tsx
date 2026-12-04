@@ -23,6 +23,7 @@ interface ProtectedClientLayoutProps {
     full_name: string
     primaryRole: string
     roles: string[]
+    canAccessMurojaah?: boolean
     student_id_number?: string
     current_juz?: string
     avatar_url?: string

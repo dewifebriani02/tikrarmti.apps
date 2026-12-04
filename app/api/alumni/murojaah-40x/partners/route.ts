@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { canAccessMurojaah40x, MUROJAAH_RESTRICTED_MESSAGE } from '@/lib/murojaah-access';
 import { query, queryOne } from '@/lib/db';
 import { getTimeSlotLabel } from '@/lib/murojaah';
 
@@ -14,6 +15,13 @@ export async function GET(request: NextRequest) {
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    if (!(await canAccessMurojaah40x(user))) {
+      return NextResponse.json(
+        { success: false, error: MUROJAAH_RESTRICTED_MESSAGE, restricted: true },
+        { status: 403 }
+      );
     }
 
     const { searchParams } = new URL(request.url);

@@ -13,7 +13,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useState, useEffect } from 'react';
 import { LogoutConfirmModal } from '@/components/LogoutConfirmModal';
 import { usePersona } from '@/hooks/usePersona';
-import { hasMurojaahRole } from '@/lib/murojaah-access-client';
+import { canShowMurojaahClient } from '@/lib/murojaah-access-client';
 import { formatDynamicNit } from '@/lib/nit';
 
 interface UniversalSidebarProps {
@@ -446,7 +446,7 @@ export default function DashboardSidebar({ isOpen = false, onClose }: UniversalS
       // 4. Alur Lanjutan, Komunitas & Pengabdian
       baseItems.push({ type: 'header', label: 'Lanjutan & Alumni' });
       // Murojaah 40x / Warrior sementara khusus thalibah, alumni, dan muallimah (bukan calon thalibah/umum).
-      if (hasMurojaahRole(userRoles)) {
+      if (canShowMurojaahClient(user as any, activePersona)) {
         baseItems.push({
           href: '/murojaah',
           label: "Muraja'ah 40x",
