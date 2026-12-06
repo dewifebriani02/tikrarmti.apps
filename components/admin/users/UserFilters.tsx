@@ -70,7 +70,11 @@ export function UserFilters({ onFilterChange, onRefresh, isLoading }: UserFilter
             >
               <option value="all">Semua Peran</option>
               <option value="admin">Administrator</option>
+              <option value="roisah">Roisah</option>
+              <option value="musyrifah">Musyrifah</option>
+              <option value="muallimah">Muallimah</option>
               <option value="thalibah">Thalibah</option>
+              <option value="calon_thalibah">Calon Thalibah</option>
             </select>
           </div>
 

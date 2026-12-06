@@ -131,11 +131,12 @@ export async function POST(request: NextRequest) {
       }]);
     }
 
-    // 9. Hash password
+    // 9. Hash password & default new public signups to calon_thalibah
+    // (Upgraded to 'thalibah' + auto-NIT only after Daftar Ulang approval or Pra-Tikrar placement)
     const passwordHash = await hashPassword(body.password);
     const newUserId = crypto.randomUUID();
-    const role = 'thalibah';
-    const roles = ['thalibah'];
+    const role = 'calon_thalibah';
+    const roles = ['calon_thalibah'];
 
     // 10. Insert user into PostgreSQL users table
     const insertedUser = await queryOne(

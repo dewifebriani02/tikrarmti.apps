@@ -318,9 +318,9 @@ class PgQueryBuilder<T = any> {
   }
 
   contains(column: string, value: any): this {
-    // For jsonb arrays use @>
+    // Use to_jsonb() so @> works seamlessly on both text[] (e.g. users.roles) and jsonb columns
     const p = this._addParam(JSON.stringify(value));
-    this._addFilter(column, c => `${c} @> ${p}::jsonb`);
+    this._addFilter(column, c => `to_jsonb(${c}) @> ${p}::jsonb`);
     return this;
   }
 
@@ -747,8 +747,8 @@ const pgAuthAdmin = {
           attrs.email.toLowerCase().trim(),
           passwordHash,
           attrs.user_metadata?.full_name || attrs.email.split('@')[0],
-          'thalibah',
-          JSON.stringify(['thalibah']),
+          'calon_thalibah',
+          ['calon_thalibah'],
         ]
       );
       return { data: { user: result.rows[0] }, error: null };

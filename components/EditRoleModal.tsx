@@ -22,7 +22,11 @@ interface EditRoleModalProps {
 // Available roles
 const AVAILABLE_ROLES = [
   { id: 'admin', label: 'Admin', description: 'Full system access', color: 'bg-purple-100 text-purple-800 border-purple-300' },
-  { id: 'thalibah', label: 'Thalibah', description: 'Student', color: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+  { id: 'roisah', label: 'Roisah', description: 'Head of Musyrifah', color: 'bg-indigo-100 text-indigo-800 border-indigo-300' },
+  { id: 'musyrifah', label: 'Musyrifah', description: 'Supervisor', color: 'bg-blue-100 text-blue-800 border-blue-300' },
+  { id: 'muallimah', label: 'Muallimah', description: 'Teacher', color: 'bg-sky-100 text-sky-800 border-sky-300' },
+  { id: 'thalibah', label: 'Thalibah', description: 'Official student / alumni', color: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+  { id: 'calon_thalibah', label: 'Calon Thalibah', description: 'Prospective student (in selection)', color: 'bg-amber-100 text-amber-800 border-amber-300' },
 ]
 
 export function EditRoleModal({ isOpen, onClose, onSuccess, user }: EditRoleModalProps) {
@@ -54,11 +58,18 @@ export function EditRoleModal({ isOpen, onClose, onSuccess, user }: EditRoleModa
         }
         return prev.filter(r => r !== roleId)
       } else {
-        // If first role or replacing empty, set as primary
-        if (prev.length === 0 || primaryRole === '') {
+        // Mutual exclusion between thalibah and calon_thalibah
+        const conflictRole = roleId === 'thalibah'
+          ? 'calon_thalibah'
+          : roleId === 'calon_thalibah'
+            ? 'thalibah'
+            : null
+        const filtered = conflictRole ? prev.filter(r => r !== conflictRole) : prev
+        const nextRoles = [...filtered, roleId]
+        if (filtered.length === 0 || primaryRole === '' || primaryRole === conflictRole) {
           setPrimaryRole(roleId)
         }
-        return [...prev, roleId]
+        return nextRoles
       }
     })
   }
@@ -224,7 +235,7 @@ export function EditRoleModal({ isOpen, onClose, onSuccess, user }: EditRoleModa
                       key={roleId}
                       className={`px-2 py-1 rounded-full text-xs font-medium ${role?.color || ''}`}
                     >
-                      {role?.label}
+                      {role?.label || roleId}
                       {roleId === primaryRole && ' (Primary)'}
                     </span>
                   )

@@ -82,14 +82,14 @@ export async function POST(request: NextRequest) {
         jenis_kelamin: validatedData.jenis_kelamin,
         pekerjaan: validatedData.pekerjaan,
         alasan_daftar: validatedData.alasan_daftar,
-        role: (validatedData as any).role || 'thalibah'
+        role: 'calon_thalibah'
       }
 
       // Check if user already exists in users table
       const supabaseAdmin = createSupabaseAdmin()
       const { data: existingUser, error: checkError } = await supabaseAdmin
         .from('users')
-        .select('id, email')
+        .select('id, email, role, roles')
         .eq('id', user.id)
         .maybeSingle()
 
@@ -128,12 +128,12 @@ export async function POST(request: NextRequest) {
             pekerjaan: sanitizedData.pekerjaan,
             alasan_daftar: sanitizedData.alasan_daftar,
             // Note: Don't update roles array on profile completion
-            // Roles should be managed by admin only
+            // Roles should be managed by admin / batch onboarding lifecycle only
             is_active: true,
             updated_at: new Date().toISOString()
           })
           .eq('id', user.id)
-          .select('id, email, full_name, roles')
+          .select('id, email, full_name, role, roles')
           .single()
 
         if (updateError) {
@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
 
         result = updatedUser
       } else {
-        // Create new user record
+        // Create new user record as calon_thalibah
         logger.info('Creating new user profile', {
           userId: user.id.substring(0, 8) + '...',
           ip
@@ -172,12 +172,13 @@ export async function POST(request: NextRequest) {
             jenis_kelamin: sanitizedData.jenis_kelamin,
             pekerjaan: sanitizedData.pekerjaan,
             alasan_daftar: sanitizedData.alasan_daftar,
-            roles: [sanitizedData.role], // Convert role string to roles array
+            role: sanitizedData.role,
+            roles: [sanitizedData.role],
             is_active: true,
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString()
           })
-          .select('id, email, full_name, roles')
+          .select('id, email, full_name, role, roles')
           .single()
 
         if (insertError) {
@@ -197,7 +198,7 @@ export async function POST(request: NextRequest) {
         await supabaseAdmin.auth.admin.updateUserById(user.id, {
           user_metadata: {
             full_name: sanitizedData.full_name,
-            role: sanitizedData.role,
+            role: result.role || sanitizedData.role,
             negara: sanitizedData.negara,
             kota: sanitizedData.kota,
             whatsapp: sanitizedData.whatsapp,

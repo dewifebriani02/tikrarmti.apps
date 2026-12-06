@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { getClientIp, getUserAgent, logAudit } from '@/lib/audit-log';
+import { upgradeRegistrationsUsersToThalibah } from '@/lib/thalibah-role-guard';
 
 const supabaseAdmin = createSupabaseAdmin();
 
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
 
     // NEW SELECTION LOGIC (per user requirements):
     // 1. All who pass oral test are automatically selected (regardless of written test score)
-    // 2. Oral test failers go to Pra-Tikrar (not_selected status)
+    // 2. Oral test failers go to Pra-Tikrar (waitlist status)
     // 3. Written test is only for halaqah placement (juz adjustment)
     // 4. Juz adjustment rules (if written test score < threshold):
     //    - Juz 28A/28B → Juz 29A
@@ -100,11 +101,10 @@ export async function POST(request: NextRequest) {
       const oralStatus = reg.oral_assessment_status;
       const examScore = reg.exam_score;
       const chosenJuz = reg.chosen_juz?.toUpperCase() || '';
-      const examJuzNumber = reg.exam_juz_number;
       const threshold = getPassingScore((reg as any).batch);
 
       // RULE 1: All who pass oral test are automatically SELECTED
-      // (regardless of written quiz score)
+      // (regardless of written quiz score; upgraded to 'thalibah' later when Daftar Ulang is approved)
       if (oralStatus === 'pass') {
         let finalJuz = chosenJuz;
         let adjustmentReason = null;
@@ -198,6 +198,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Update Pra-Tikrar registrations (using waitlist status to indicate Pra-Tikrar placement)
+    // Pra-Tikrar does NOT go through Daftar Ulang, so auto-upgrade calon_thalibah -> thalibah here!
     if (idsToPraTikrar.length > 0 && !updateError) {
       console.log('[UpdateSelectionStatus] Updating', idsToPraTikrar.length, 'registrations to "waitlist" (Pra-Tikrar class)');
       const result = await supabaseAdmin
@@ -209,6 +210,10 @@ export async function POST(request: NextRequest) {
         .in('id', idsToPraTikrar);
       updateError = result.error;
       updatedPraTikrarCount = idsToPraTikrar.length;
+
+      if (!updateError) {
+        await upgradeRegistrationsUsersToThalibah(idsToPraTikrar);
+      }
     }
 
     if (updateError) {

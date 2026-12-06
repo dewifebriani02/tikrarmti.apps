@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
+import { upgradeUserToThalibah } from '@/lib/thalibah-role-guard'
 
 /**
  * Upgrade selected users to thalibah role
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
         .select('user_id, user:users!id(id, email, full_name, roles)')
         .eq('selection_status', 'selected')
 
-      usersToUpgrade = registrations?.map((reg: any) => reg.user) || []
+      usersToUpgrade = registrations?.map((reg: any) => reg.user).filter(Boolean) || []
     }
 
     const results = {
@@ -57,59 +58,37 @@ export async function POST(request: Request) {
       alreadyThalibah: [] as string[]
     }
 
-    // Upgrade each user
-    for (const user of usersToUpgrade) {
+    // Upgrade each user safely (preserving staff roles if any)
+    for (const target of usersToUpgrade) {
       try {
-        // Check if already has thalibah role
-        if (user.roles?.includes('thalibah')) {
-          results.alreadyThalibah.push(user.email || user.id)
+        if (target.roles?.includes('thalibah') && !target.roles?.includes('calon_thalibah')) {
+          results.alreadyThalibah.push(target.email || target.id)
           continue
         }
 
-        // Binary system cleanup: remove any legacy roles and ensure 'thalibah' is present
-        const newRoles = Array.from(new Set(
-          (user.roles || [])
-            .filter((r: string) => !['calon_thalibah', 'muallimah', 'musyrifah'].includes(r))
-            .concat('thalibah')
-        ))
+        const changed = await upgradeUserToThalibah(target.id)
+        if (changed) {
+          results.success.push(target.email || target.id)
 
-        // Update both roles (array) and role (varchar) for compatibility
-        const { error: updateError } = await supabase
-          .from('users')
-          .update({
-            roles: newRoles,
-            role: 'thalibah' // Also update the legacy role column
-          })
-          .eq('id', user.id)
-
-        if (updateError) {
-          results.failed.push({
-            id: user.id,
-            email: user.email || 'unknown',
-            error: updateError.message
-          })
-        } else {
-          results.success.push(user.email || user.id)
-
-          // Log the role change
           await supabase.from('system_logs').insert({
-            error_message: `User ${user.email || user.id} upgraded to thalibah`,
+            error_message: `User ${target.email || target.id} upgraded to thalibah`,
             error_name: 'ROLE_UPGRADE',
             context: {
-              user_id: user.id,
-              email: user.email,
-              old_roles: user.roles,
-              new_roles: newRoles
+              user_id: target.id,
+              email: target.email,
+              old_roles: target.roles,
             },
-            user_id: user.id,
+            user_id: target.id,
             severity: 'INFO',
             tags: ['thalibah', 'role', 'upgrade', 'manual']
           })
+        } else {
+          results.alreadyThalibah.push(target.email || target.id)
         }
       } catch (error: any) {
         results.failed.push({
-          id: user.id,
-          email: user.email || 'unknown',
+          id: target.id,
+          email: target.email || 'unknown',
           error: error?.message || 'Unknown error'
         })
       }

@@ -8,6 +8,7 @@ import {
   resolveBatchEditPhase,
   syncMuallimahHalaqahAndNotifyThalibah,
 } from '@/lib/pendaftaran/edit-history';
+import { ensureCalonThalibahIfUnapproved } from '@/lib/thalibah-role-guard';
 
 const TIKRAR_FIELD_LABELS: Record<string, string> = {
   chosen_juz: 'Pilihan Juz',
@@ -245,6 +246,8 @@ export async function submitTikrarRegistrationImpl(
         ? computeFieldDiffs(existingReg, submitData, TIKRAR_FIELD_LABELS)
         : {};
 
+      await ensureCalonThalibahIfUnapproved(authUser.id, batch.id);
+
       const historyRow = await recordRegistrationEdit({
         entityType: 'tikrar',
         entityId: existingRegistrationId,
@@ -299,6 +302,8 @@ export async function submitTikrarRegistrationImpl(
           };
         }
 
+        await ensureCalonThalibahIfUnapproved(authUser.id, batch.id);
+
         try {
           revalidatePath('/dashboard');
           revalidatePath('/pendaftaran');
@@ -324,6 +329,8 @@ export async function submitTikrarRegistrationImpl(
           error: `Gagal mengirim pendaftaran: ${result.error.message}`,
         };
       }
+
+      await ensureCalonThalibahIfUnapproved(authUser.id, batch.id);
 
       try {
         revalidatePath('/dashboard');
@@ -465,6 +472,8 @@ export async function submitPraTikrarRegistrationImpl(
         ? computeFieldDiffs(existingReg, submitData, PRA_TIKRAR_FIELD_LABELS)
         : {};
 
+      await ensureCalonThalibahIfUnapproved(authUser.id, batch.id);
+
       const historyRow = await recordRegistrationEdit({
         entityType: 'pra_tikrar',
         entityId: existingRegistrationId,
@@ -516,6 +525,8 @@ export async function submitPraTikrarRegistrationImpl(
           };
         }
 
+        await ensureCalonThalibahIfUnapproved(authUser.id, batch.id);
+
         try {
           revalidatePath('/dashboard');
           revalidatePath('/pendaftaran');
@@ -540,6 +551,8 @@ export async function submitPraTikrarRegistrationImpl(
           error: `Gagal mengirim pendaftaran: ${result.error.message}`,
         };
       }
+
+      await ensureCalonThalibahIfUnapproved(authUser.id, batch.id);
 
       try {
         revalidatePath('/dashboard');

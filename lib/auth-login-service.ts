@@ -75,7 +75,7 @@ export async function loginWithEmailPasswordService(
         email: user.email,
         full_name: user.full_name,
         role: user.role,
-        roles: user.roles || (user.role ? [user.role] : ['thalibah']),
+        roles: user.roles || (user.role ? [user.role] : ['calon_thalibah']),
         must_change_password: !!user.must_change_password,
         sv: user.session_version,
       },

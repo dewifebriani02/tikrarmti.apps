@@ -41,7 +41,7 @@ export const userSchemas = {
     email: commonSchemas.email,
     full_name: z.string().min(3, 'Nama lengkap minimal 3 karakter'),
     phone: commonSchemas.phone.optional(),
-    role: z.enum(['thalibah', 'admin']),
+    role: z.enum(['calon_thalibah', 'thalibah', 'admin']),
   }),
 
   // Registration form
@@ -52,7 +52,7 @@ export const userSchemas = {
       .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, 'Password harus mengandung huruf besar, kecil, dan angka'),
     full_name: z.string().min(3, 'Nama lengkap minimal 3 karakter'),
     phone: commonSchemas.phone.optional(),
-    role: z.enum(['thalibah']),
+    role: z.enum(['calon_thalibah', 'thalibah']),
     confirm_password: z.string(),
   }).refine((data) => data.password === data.confirm_password, {
     message: 'Password dan konfirmasi password harus sama',

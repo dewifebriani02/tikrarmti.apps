@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
+import { upgradeRegistrationsUsersToThalibah } from '@/lib/thalibah-role-guard';
 
 const supabaseAdmin = createSupabaseAdmin();
 
@@ -62,6 +63,10 @@ export async function POST(request: NextRequest) {
     if (error) {
       console.error('Error updating tikrar application:', error);
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    if (updateData.selection_status === 'waitlist') {
+      await upgradeRegistrationsUsersToThalibah([id]);
     }
 
     console.log('Tikrar application updated successfully');

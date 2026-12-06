@@ -213,7 +213,7 @@ export default function LengkapiProfilePage() {
         jenis_kelamin: formData.jenisKelamin,
         pekerjaan: formData.pekerjaan,
         alasan_daftar: formData.alasanDaftar,
-        role: 'thalibah'
+        role: 'calon_thalibah'
       }
 
       const response = await fetch('/api/user/profile/complete', {

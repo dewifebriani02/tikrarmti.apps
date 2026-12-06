@@ -195,11 +195,18 @@ export function EditRoleModal({ user, isOpen, onClose, onSuccess }: EditRoleModa
   if (!isOpen) return null;
 
   const toggleRole = (role: string) => {
-    setSelectedRoles(prev => 
-      prev.includes(role) 
-        ? prev.filter(r => r !== role) 
-        : [...prev, role]
-    );
+    setSelectedRoles(prev => {
+      if (prev.includes(role)) {
+        return prev.filter(r => r !== role);
+      }
+      // Mutual exclusion between calon_thalibah and thalibah
+      const filtered = role === 'thalibah'
+        ? prev.filter(r => r !== 'calon_thalibah')
+        : role === 'calon_thalibah'
+          ? prev.filter(r => r !== 'thalibah')
+          : prev;
+      return [...filtered, role];
+    });
   };
 
   const handleSave = async () => {
@@ -233,7 +240,7 @@ export function EditRoleModal({ user, isOpen, onClose, onSuccess }: EditRoleModa
 
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-300">
+      <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-hidden flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-300">
         <div className="p-6 border-b border-gray-100 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-100">
@@ -249,7 +256,7 @@ export function EditRoleModal({ user, isOpen, onClose, onSuccess }: EditRoleModa
           </button>
         </div>
 
-        <div className="p-8 space-y-4">
+        <div className="p-8 space-y-3 overflow-y-auto">
           <button
             onClick={() => toggleRole('admin')}
             className={cn(
@@ -325,9 +332,25 @@ export function EditRoleModal({ user, isOpen, onClose, onSuccess }: EditRoleModa
           >
             <div className="flex flex-col gap-0.5">
               <span className="font-bold">THALIBAH</span>
-              <span className="text-xs opacity-70 font-medium">Akses standart sebagai thalibah aktif</span>
+              <span className="text-xs opacity-70 font-medium">Thalibah resmi / alumni (akses penuh halaqah & jurnal)</span>
             </div>
             {selectedRoles.includes('thalibah') && <CheckCircle className="h-5 w-5 text-emerald-600" />}
+          </button>
+
+          <button
+            onClick={() => toggleRole('calon_thalibah')}
+            className={cn(
+              "w-full p-4 rounded-2xl border-2 text-left transition-all flex items-center justify-between group",
+              selectedRoles.includes('calon_thalibah')
+                ? "border-orange-500 bg-orange-50 text-orange-900"
+                : "border-gray-100 hover:border-gray-200"
+            )}
+          >
+            <div className="flex flex-col gap-0.5">
+              <span className="font-bold">CALON THALIBAH</span>
+              <span className="text-xs opacity-70 font-medium">Akun umum / sedang dalam proses pendaftaran & seleksi</span>
+            </div>
+            {selectedRoles.includes('calon_thalibah') && <CheckCircle className="h-5 w-5 text-orange-600" />}
           </button>
         </div>
 

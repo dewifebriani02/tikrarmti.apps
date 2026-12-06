@@ -64,7 +64,7 @@ export async function getAuthenticatedUser(): Promise<AuthResult> {
     if (user.role) rawRoles.push(user.role);
 
     const distinctRoles = consolidateRoles(rawRoles, user.email, ownerEmails);
-    const primaryRole = distinctRoles.sort((a, b) => getRoleRank(b) - getRoleRank(a))[0] || 'thalibah';
+    const primaryRole = distinctRoles.sort((a, b) => getRoleRank(b) - getRoleRank(a))[0] || 'calon_thalibah';
 
     return {
       success: true,
@@ -97,7 +97,7 @@ export async function getAuthorizationContext(options?: { response?: NextRespons
     if (user.role) rawRoles.push(user.role);
 
     const distinctRoles = consolidateRoles(rawRoles, user.email, ownerEmails);
-    const primaryRole = distinctRoles.sort((a, b) => getRoleRank(b) - getRoleRank(a))[0] || 'thalibah';
+    const primaryRole = distinctRoles.sort((a, b) => getRoleRank(b) - getRoleRank(a))[0] || 'calon_thalibah';
 
     return {
       userId: user.id,
@@ -266,4 +266,3 @@ export const validateServerActionAuth = validateActionAuth;
 export const validateServerActionRole = validateActionRole;
 export const validateServerActionAnyRole = validateActionAnyRole;
 export const validateServerActionAdmin = validateActionAdmin;
-

@@ -4,6 +4,7 @@ import { createSupabaseAdmin } from '@/lib/supabase';
 import { requireAdmin } from '@/lib/rbac';
 import { transaction } from '@/lib/db';
 import { deleteDaftarUlangSubmissions } from '@/lib/daftar-ulang-cleanup';
+import { upgradeRegistrationsUsersToThalibah } from '@/lib/thalibah-role-guard';
 
 const supabaseAdmin = createSupabaseAdmin();
 
@@ -245,6 +246,11 @@ export async function PATCH(
     if (error || !data) {
       console.error('[PATCH admin/tikrar] Error:', error);
       return NextResponse.json({ error: error?.message || 'Pendaftaran tidak ditemukan' }, { status: error ? 500 : 404 });
+    }
+
+    // Pra-Tikrar (waitlist) skips Daftar Ulang -> auto-upgrade calon_thalibah to thalibah
+    if (updateData.selection_status === 'waitlist') {
+      await upgradeRegistrationsUsersToThalibah([id]);
     }
 
     return NextResponse.json({ success: true, data });

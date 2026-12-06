@@ -151,7 +151,7 @@ async function handleCallback(request: NextRequest): Promise<NextResponse> {
         email: dbUser.email,
         full_name: dbUser.full_name || googleUser.name,
         role: dbUser.role,
-        roles: dbUser.roles || (dbUser.role ? [dbUser.role] : ['thalibah']),
+        roles: dbUser.roles || (dbUser.role ? [dbUser.role] : ['calon_thalibah']),
         must_change_password: !!dbUser.must_change_password,
         sv: dbUser.session_version,
       },

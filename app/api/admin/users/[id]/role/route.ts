@@ -58,8 +58,18 @@ export async function PATCH(
       blacklist_at 
     } = body;
 
-    // Validate roles array
-    const validRoles = ['admin', 'roisah', 'musyrifah', 'muallimah', 'thalibah'];
+    // Validate roles array against PostgreSQL users_roles_check constraint
+    const validRoles = [
+      'super_admin',
+      'admin',
+      'roisah',
+      'raisah',
+      'musyrifah',
+      'muallimah',
+      'pengurus',
+      'thalibah',
+      'calon_thalibah',
+    ];
     if (roles) {
       const invalidRoles = roles.filter((r: string) => !validRoles.includes(r));
       if (invalidRoles.length > 0) {

@@ -5,6 +5,7 @@ import {
   removeSubmissionFromHalaqahStudents,
   syncApprovedSubmissionToHalaqahStudents
 } from '@/lib/halaqah-students-sync';
+import { upgradeUserToThalibah } from '@/lib/thalibah-role-guard';
 
 export async function POST(request: NextRequest) {
   try {
@@ -79,23 +80,9 @@ export async function POST(request: NextRequest) {
         await removeSubmissionFromHalaqahStudents(supabaseAdmin, submission);
       }
 
-      // If fully approved, ensure user has 'thalibah' role
+      // If fully approved, ensure user has 'thalibah' role without stripping staff roles
       if (action === 'approve' && submission.status !== 'approved') {
-        const userRoles = submission.user?.roles || [];
-        const uniqueRoles = Array.from(new Set(
-          userRoles
-            .filter((r: string) => !['calon_thalibah', 'muallimah', 'musyrifah'].includes(r))
-            .concat('thalibah')
-        ));
-
-        await supabaseAdmin
-          .from('users')
-          .update({
-            roles: uniqueRoles,
-            updated_at: new Date().toISOString(),
-            role: 'thalibah' // Canonical single role
-          })
-          .eq('id', submission.user_id);
+        await upgradeUserToThalibah(submission.user_id);
       }
     }
 

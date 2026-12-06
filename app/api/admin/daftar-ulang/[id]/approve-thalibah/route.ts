@@ -3,11 +3,12 @@ import { revalidatePath } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { createSupabaseAdmin } from '@/lib/supabase'
 import { syncApprovedSubmissionToHalaqahStudents } from '@/lib/halaqah-students-sync'
+import { upgradeUserToThalibah } from '@/lib/thalibah-role-guard'
 
 /**
  * Approve daftar ulang submission
  * - Changes status from 'submitted' to 'approved'
- * - Ensures user role is 'thalibah' (binary system)
+ * - Upgrades calon_thalibah to 'thalibah' (preserving staff roles if any)
  * - Adds thalibah to halaqah_students (ujian and/or tashih)
  */
 export async function POST(
@@ -66,30 +67,11 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Gagal mengupdate status daftar ulang.' }, { status: 500 })
     }
 
-    // 4. Update user role - add 'thalibah' role
-    const { data: userData } = await supabase
-      .from('users')
-      .select('roles')
-      .eq('id', submission.user_id)
-      .single()
-
-    if (userData?.roles) {
-      const currentRoles = userData.roles.filter((r: string) => !['calon_thalibah', 'muallimah', 'musyrifah'].includes(r))
-      // Add 'thalibah' if not already present
-      const newRoles = Array.from(new Set([...currentRoles, 'thalibah']))
-
-      const { error: roleUpdateError } = await supabase
-        .from('users')
-        .update({ 
-          roles: newRoles,
-          role: 'thalibah' // Canonical single role
-        })
-        .eq('id', submission.user_id)
-
-      if (roleUpdateError) {
-        console.error('Error updating user role:', roleUpdateError)
-        // Continue anyway - status update is more important
-      }
+    // 4. Upgrade user role to thalibah safely
+    try {
+      await upgradeUserToThalibah(submission.user_id)
+    } catch (roleUpdateError) {
+      console.error('Error updating user role:', roleUpdateError)
     }
 
     // 5. Add/reactivate thalibah in halaqah_students without creating duplicates

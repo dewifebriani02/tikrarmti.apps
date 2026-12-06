@@ -24,7 +24,7 @@ export async function GET() {
       email: user.email,
       full_name: user.full_name || user.email?.split('@')[0],
       nama_kunyah: user.nama_kunyah,
-      roles: user.roles || (user.role ? [user.role] : ['thalibah']),
+      roles: user.roles || (user.role ? [user.role] : ['calon_thalibah']),
       role: user.role,
       canAccessMurojaah,
       avatar_url: user.avatar_url,

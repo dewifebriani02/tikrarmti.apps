@@ -2,6 +2,7 @@ import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { NextRequest, NextResponse } from 'next/server';
 import { syncApprovedSubmissionToHalaqahStudents } from '@/lib/halaqah-students-sync';
+import { upgradeUserToThalibah } from '@/lib/thalibah-role-guard';
 
 /**
  * POST /api/admin/daftar-ulang/[id]/approve
@@ -46,6 +47,7 @@ export async function POST(
 
     if (submission.status === 'approved') {
       await syncApprovedSubmissionToHalaqahStudents(supabaseAdmin, submission, user.id);
+      await upgradeUserToThalibah(submission.user_id);
       return NextResponse.json({
         success: true,
         message: 'Submission sudah approved dan keanggotaan halaqah telah disinkronkan.',
@@ -71,23 +73,7 @@ export async function POST(
     }
 
     await syncApprovedSubmissionToHalaqahStudents(supabaseAdmin, updated, user.id);
-
-    // Ensure user has 'thalibah' role and legacy roles are removed
-    const userRoles = submission.user?.roles || [];
-    const uniqueRoles = Array.from(new Set(
-      userRoles
-        .filter((r: string) => !['calon_thalibah', 'muallimah', 'musyrifah'].includes(r))
-        .concat('thalibah')
-    ));
-
-    await supabaseAdmin
-      .from('users')
-      .update({
-        roles: uniqueRoles,
-        updated_at: new Date().toISOString(),
-        role: 'thalibah' // Canonical single role
-      })
-      .eq('id', submission.user_id);
+    await upgradeUserToThalibah(submission.user_id);
 
     return NextResponse.json({
       success: true,

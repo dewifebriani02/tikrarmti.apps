@@ -167,12 +167,16 @@ export function UserTable({ users, isLoading, pagination, onPageChange, onAction
                           key={role}
                           className={cn(
                             "px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider",
-                            role === 'admin' 
-                              ? "bg-purple-100 text-purple-700" 
-                              : "bg-emerald-100 text-emerald-700"
+                            role === 'admin' || role === 'super_admin'
+                              ? "bg-purple-100 text-purple-700"
+                              : role === 'calon_thalibah'
+                                ? "bg-amber-100 text-amber-700"
+                                : ['muallimah', 'musyrifah', 'roisah', 'raisah', 'pengurus'].includes(role)
+                                  ? "bg-blue-100 text-blue-700"
+                                  : "bg-emerald-100 text-emerald-700"
                           )}
                         >
-                          {role}
+                          {role === 'calon_thalibah' ? 'calon thalibah' : role}
                         </span>
                       ))}
                     </div>

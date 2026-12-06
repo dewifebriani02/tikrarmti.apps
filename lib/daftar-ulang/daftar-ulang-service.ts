@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createSupabaseAdmin } from '@/lib/supabase'
 import { syncApprovedSubmissionToHalaqahStudents } from '@/lib/halaqah-students-sync'
+import { upgradeUserToThalibah } from '@/lib/thalibah-role-guard'
 import { saveUploadedFile, deleteUploadedFile } from '@/lib/storage'
 import { sniffFileType } from '@/lib/file-type'
 import { isPartnerChoiceLocked } from '@/lib/partner-choice'
@@ -430,30 +431,8 @@ export async function submitDaftarUlangImpl(
       // Continue anyway as the submission was successful
     }
 
-    // Assign thalibah role automatically using Admin Client
-    const { data: userData, error: userDataError } = await supabaseAdmin
-      .from('users')
-      .select('roles')
-      .eq('id', authUser.id)
-      .single()
-
-    if (!userDataError && userData) {
-      const currentRoles = Array.isArray(userData.roles) ? userData.roles : []
-      let newRoles = [...currentRoles]
-      
-      if (!newRoles.includes('thalibah')) {
-        newRoles.push('thalibah')
-      }
-      
-      // Never grant staff roles from form input — the muallimah role is assigned by admin
-      // Remove legacy roles
-      newRoles = newRoles.filter(role => role !== 'waiting_reregistration' && role !== 'user')
-
-      await supabaseAdmin
-        .from('users')
-        .update({ roles: newRoles, role: 'thalibah' })
-        .eq('id', authUser.id)
-    }
+    // NOTE: Do NOT upgrade role to 'thalibah' on submission ('submitted').
+    // Candidate remains 'calon_thalibah' (unless already alumni/staff) until Admin approves Daftar Ulang.
 
     // Revalidate paths
     try { revalidatePath('/dashboard') } catch {}
@@ -679,38 +658,8 @@ export async function approveDaftarUlangSubmissionImpl(submissionId: string) {
       return { success: false, error: 'Gagal mengupdate status pendaftaran.' }
     }
 
-    // 4. Ensure user has 'thalibah' role and legacy roles are removed
-    const userId = submission.user_id
-    const { data: userData, error: userDataError } = await supabase
-      .from('users')
-      .select('roles')
-      .eq('id', userId)
-      .single()
-
-    if (userDataError) {
-      console.error('Error fetching user roles:', userDataError)
-      return { success: false, error: 'Gagal mengambil data user.' }
-    }
-
-    const currentRoles = userData.roles || []
-    const cleanedRoles = Array.from(new Set(
-      currentRoles
-        .filter((r: string) => !['calon_thalibah', 'muallimah', 'musyrifah'].includes(r))
-        .concat('thalibah')
-    ))
-
-    const { error: roleUpdateError } = await supabase
-      .from('users')
-      .update({ 
-        roles: cleanedRoles,
-        role: 'thalibah' // Canonical single role
-      })
-      .eq('id', userId)
-
-    if (roleUpdateError) {
-      console.error('Error updating user role:', roleUpdateError)
-      return { success: false, error: 'Gagal mengupdate role user.' }
-    }
+    // 4. Upgrade calon_thalibah -> thalibah while preserving any staff roles
+    await upgradeUserToThalibah(submission.user_id)
 
     // 5. Add/reactivate the approved thalibah without creating duplicates
     await syncApprovedSubmissionToHalaqahStudents(

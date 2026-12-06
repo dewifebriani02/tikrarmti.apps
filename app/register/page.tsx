@@ -275,7 +275,7 @@ function RegisterPageContent() {
           jenis_kelamin: formData.jenisKelamin,
           pekerjaan: formData.pekerjaan,
           alasan_daftar: formData.alasanDaftar,
-          role: 'thalibah',
+          role: 'calon_thalibah',
           honeypot: formData.honeypot // Bot protection
         }),
       });
