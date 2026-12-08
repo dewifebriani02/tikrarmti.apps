@@ -1,15 +1,15 @@
 import React from 'react';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
-import { 
-  CheckCircle, 
-  Calendar, 
-  Sparkles, 
-  Target, 
-  Clock, 
-  Info, 
-  Ban, 
-  FileText 
+import {
+  CheckCircle,
+  Calendar,
+  Sparkles,
+  Target,
+  Clock,
+  Info,
+  Ban,
+  FileText
 } from 'lucide-react';
 import { cn, parseAkadFiles } from '@/lib/utils';
 import { formatDateIndo } from '@/lib/utils/date-helpers';
@@ -49,7 +49,7 @@ const getIsDateStarted = (dateStr: string | null | undefined) => {
   if (!dateStr) return false;
   const dateMatch = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
   if (!dateMatch) return false;
-  
+
   const yyyymmdd = dateMatch[1];
   const startWIB = new Date(`${yyyymmdd}T00:00:00+07:00`);
   const now = new Date();
@@ -76,7 +76,7 @@ export const TimelineMilestone: React.FC<TimelineMilestoneProps> = ({
         <div className="relative pl-10 pt-4 space-y-12">
           {/* Vertical Path - Gradient based on progress */}
           <div className="absolute left-4 top-4 bottom-4 w-1.5 bg-gray-100 rounded-full">
-            <div 
+            <div
               className="absolute top-0 left-0 w-full bg-gradient-to-b from-emerald-500 to-emerald-400 rounded-full transition-all duration-1000"
               style={{ height: `${percentage}%` }}
             ></div>
@@ -84,7 +84,7 @@ export const TimelineMilestone: React.FC<TimelineMilestoneProps> = ({
 
           {timelineData.map((item, index) => {
             const styles = getStatusStyles(item.status);
-            
+
             const isReEnrollmentStarted = getIsDateStarted(batch?.re_enrollment_date);
             const isDaftarUlangCard = item.title === 'Mendaftar Ulang' &&
                                    (registrationStatus?.selectionStatus === 'selected' || registrationStatus?.registration?.status === 'approved') &&
@@ -102,8 +102,8 @@ export const TimelineMilestone: React.FC<TimelineMilestoneProps> = ({
                 </div>
 
                 <Card className={cn(
-                  styles.cardBg, 
-                  styles.cardBorder, 
+                  styles.cardBg,
+                  styles.cardBorder,
                   "relative z-10 transition-all duration-500 hover:shadow-2xl rounded-3xl overflow-hidden glass-premium group-hover:-translate-y-1",
                   item.status === 'current' && "ring-2 ring-yellow-400"
                 )}>
@@ -158,7 +158,7 @@ export const TimelineMilestone: React.FC<TimelineMilestoneProps> = ({
       {/* Desktop View - Premium Milestone Path */}
       <div className="hidden lg:block relative py-20 px-10">
         <div className="absolute left-1/2 transform -translate-x-1/2 w-2 h-full bg-gray-50 rounded-full overflow-hidden">
-          <div 
+          <div
             className="absolute top-0 left-0 w-full bg-gradient-to-b from-emerald-600 via-emerald-400 to-emerald-200 rounded-full transition-all duration-1000"
             style={{ height: `${percentage}%` }}
           ></div>
@@ -190,8 +190,8 @@ export const TimelineMilestone: React.FC<TimelineMilestoneProps> = ({
 
                 <div className={cn("w-[45%]", isLeftSide ? "pr-12 text-right" : "pl-12 text-left")}>
                   <Card className={cn(
-                    styles.cardBg, 
-                    styles.cardBorder, 
+                    styles.cardBg,
+                    styles.cardBorder,
                     "relative z-10 transition-all duration-500 hover:shadow-[0_20px_50px_rgba(0,0,0,0.08)] hover:-translate-y-2 rounded-[32px] overflow-hidden glass-premium group",
                     item.status === 'current' && "ring-2 ring-yellow-400"
                   )}>
@@ -248,11 +248,11 @@ export const TimelineMilestone: React.FC<TimelineMilestoneProps> = ({
 };
 
 function renderItemDescription(
-  item: TimelineItemWithStatus, 
-  registrationStatus: any, 
-  user: any, 
-  styles: any, 
-  isJuz30: boolean, 
+  item: TimelineItemWithStatus,
+  registrationStatus: any,
+  user: any,
+  styles: any,
+  isJuz30: boolean,
   examEligibility: any,
   getDayNameFromNumber: (dayNum: number | string | undefined) => string,
   getJuzLabel: (juzValue: string) => string,
@@ -263,7 +263,7 @@ function renderItemDescription(
   if (item.id === 1 && registrationStatus?.hasRegistered) {
     const regDate = registrationStatus.registration?.registration_date || registrationStatus.registration?.submitted_at || registrationStatus.registration?.created_at;
     const formattedRegDate = regDate ? new Date(regDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }) : 'Tanggal tidak tersedia';
-    
+
     const isRegistrationStarted = getIsDateStarted(batch?.registration_start_date);
     const oralCard = (
       <Card className={cn(
@@ -278,8 +278,8 @@ function renderItemDescription(
             <div>
               <h4 className={cn("text-sm font-bold", !isRegistrationStarted && "text-gray-400")}>Ujian Lisan</h4>
               <p className="text-xs text-gray-500">
-                {!isRegistrationStarted 
-                  ? `Belum dimulai (Mulai ${batch?.registration_start_date ? formatDateIndo(batch.registration_start_date) : '-'})` 
+                {!isRegistrationStarted
+                  ? `Belum dimulai (Mulai ${batch?.registration_start_date ? formatDateIndo(batch.registration_start_date) : '-'})`
                   : registrationStatus?.hasOralSubmission ? "Selesai ✓" : "Belum Rekam"}
               </p>
             </div>
@@ -301,12 +301,12 @@ function renderItemDescription(
             "w-4 h-4 mt-0.5 flex-shrink-0",
             registrationStatus.registration?.status === 'approved' ? "text-green-600" : "text-gray-500"
           )} />
-          <p className={cn("text-sm leading-relaxed", 
+          <p className={cn("text-sm leading-relaxed",
             registrationStatus.registration?.status === 'approved' ? "text-green-700 font-bold" :
             registrationStatus.registration?.status === 'pending' ? "text-yellow-700 font-semibold" :
             styles.textColor
           )}>
-            Status: {registrationStatus.registration?.status === 'pending' ? 'Menunggu konfirmasi' : 
+            Status: {registrationStatus.registration?.status === 'pending' ? 'Menunggu konfirmasi' :
                     registrationStatus.registration?.status === 'approved' ? 'Disetujui ✓' : 'Ditarik/Ditolak'}
           </p>
         </div>
@@ -346,7 +346,7 @@ function renderItemDescription(
   if (item.id === 3) {
     const oralStatus = registrationStatus?.oralAssessmentStatus;
     const isSelected = registrationStatus?.selectionStatus === 'selected';
-    
+
     if (isSelected || oralStatus === 'pass') {
       return (
         <div className="space-y-2">
@@ -393,8 +393,8 @@ function renderItemDescription(
             <div>
               <h4 className={cn("text-sm font-bold", !isReEnrollmentStarted && "text-gray-400")}>Test Tertulis (Penempatan Juz)</h4>
               <p className="text-xs text-gray-500">
-                {!isReEnrollmentStarted 
-                  ? `Belum dimulai (Mulai ${batch?.re_enrollment_date ? formatDateIndo(batch.re_enrollment_date) : '-'})` 
+                {!isReEnrollmentStarted
+                  ? `Belum dimulai (Mulai ${batch?.re_enrollment_date ? formatDateIndo(batch.re_enrollment_date) : '-'})`
                   : registrationStatus?.writtenQuizSubmittedAt ? "Selesai ✓" : "Belum dikerjakan - Wajib untuk penempatan"}
               </p>
             </div>
@@ -405,8 +405,8 @@ function renderItemDescription(
 
     return (
       <div className="space-y-4">
-        {/* Test Tertulis untuk Penempatan */}
-        {!isJuz30 && !registrationStatus?.isAlumnus && (
+        {/* Test Tertulis untuk Penempatan (wajib bagi semua kecuali Juz 30A) */}
+        {!isJuz30 && (
           isReEnrollmentStarted ? (
             <Link href={`/seleksi/pilihan-ganda?batch_id=${batchId}`} className="block">
               {writtenCard}
@@ -422,7 +422,7 @@ function renderItemDescription(
               <CheckCircle className="w-5 h-5" />
               <span className="text-sm">Daftar Ulang Selesai ✓</span>
             </div>
-            
+
             {/* Detailed Info for completeness */}
             <div className="space-y-2 pt-2">
               {(() => {
@@ -438,7 +438,7 @@ function renderItemDescription(
                   </div>
                 ) : null;
               })()}
-              
+
               {/* Halaqah Assignments */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {daftarUlang.ujian_halaqah && (

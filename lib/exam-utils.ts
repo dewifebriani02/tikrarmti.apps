@@ -3,52 +3,106 @@
 
 import { JuzNumber } from '@/types/exam';
 
-/**
- * Determine which juz exam is required based on chosen juz
- *
- * Logic:
- * - Juz 30A/B → No exam required (starting target)
- * - Juz 29A/B → Must take Juz 30 exam
- * - Juz 28A/B → Must take Juz 29 exam
- * - Juz 1A/B → Must take Juz 30 exam
- * - Other juz → No exam required (null)
- */
-export function getRequiredExamJuz(chosenJuz: string): JuzNumber | null {
-  if (!chosenJuz) return null;
+export interface RequiredSelectionExam {
+  juzNumber: JuzNumber;
+  package: 'A' | 'B';
+  code: string; // e.g. '30A', '30B', '29A', '29B', '1A', '1B'
+}
 
-  // Extract juz number from format like "30A", "29B", etc.
-  const juzNumber = parseInt(chosenJuz.match(/\d+/)?.[0] || '0');
+function computeSelectionExam(juzNumber: number, part: 'A' | 'B'): RequiredSelectionExam | null {
+  if (juzNumber < 1 || juzNumber > 30) return null;
 
-  if (juzNumber === 30) {
+  // Juz 30A (or legacy bare '30') is the starting target and does not require a written exam
+  if (juzNumber === 30 && part === 'A') {
     return null;
   }
-  
-  if (juzNumber === 1) {
-    return 30; // For Juz 1, test Juz 30
-  }
-  
-  if (juzNumber === 27) {
-    return 28;
+
+  // Choosing Juz B of any juz (including 30B) -> must pass Juz A of the same juz
+  if (part === 'B') {
+    return {
+      juzNumber: juzNumber as JuzNumber,
+      package: 'A',
+      code: `${juzNumber}A`,
+    };
   }
 
-  if (juzNumber >= 2 && juzNumber <= 26) {
-    return (juzNumber - 1) as JuzNumber; // For forward memorizers
-  }
-  
-  if (juzNumber === 28) {
-    return 29; // For backward memorizers
-  }
-  
+  // Choosing Juz A (except 30A) -> must pass Juz B of the previous juz in track order
+  // Track order: 30A -> 30B -> 29A -> 29B -> 28A -> 28B -> 27A -> 27B (backward)
+  //              30A -> 30B -> 1A  -> 1B  -> 2A  -> 2B  -> ... -> 26B (forward)
   if (juzNumber === 29) {
-    return 30; // For backward memorizers
+    return { juzNumber: 30 as JuzNumber, package: 'B', code: '30B' };
+  }
+  if (juzNumber === 28) {
+    return { juzNumber: 29 as JuzNumber, package: 'B', code: '29B' };
+  }
+  if (juzNumber === 27) {
+    return { juzNumber: 28 as JuzNumber, package: 'B', code: '28B' };
+  }
+  if (juzNumber === 1) {
+    return { juzNumber: 30 as JuzNumber, package: 'B', code: '30B' };
+  }
+  if (juzNumber >= 2 && juzNumber <= 26) {
+    const prev = (juzNumber - 1) as JuzNumber;
+    return { juzNumber: prev, package: 'B', code: `${prev}B` };
   }
 
   return null;
 }
 
 /**
+ * Determine the prerequisite selection/re-enrollment written exam (both juz number and package A/B)
+ * based on chosen juz. Applies equally to new thalibah and alumni.
+ *
+ * Rules:
+ * - Juz 30A (or legacy '30') -> null (no written exam required)
+ * - Choosing Juz XB (e.g. 30B, 29B, 28B, 27B, 1B, 2B) -> must pass Juz XA (same juz, Package A)
+ * - Choosing Juz XA (e.g. 29A, 28A, 27A, 1A, 2A) -> must pass previous Juz B (Package B):
+ *   - 29A -> 30B
+ *   - 28A -> 29B
+ *   - 27A -> 28B
+ *   - 1A  -> 30B
+ *   - 2A..26A -> (N-1)B
+ */
+export function getRequiredSelectionExam(chosenJuz?: string | null): RequiredSelectionExam | null {
+  if (!chosenJuz) return null;
+
+  const normalized = chosenJuz.trim().toUpperCase();
+  const match = normalized.match(/^(\d+)\s*([AB])?$/);
+
+  if (match) {
+    const juzNumber = parseInt(match[1], 10);
+    const part = (match[2] as 'A' | 'B' | undefined) || 'A';
+    return computeSelectionExam(juzNumber, part);
+  }
+
+  const numMatch = normalized.match(/\d+/);
+  if (!numMatch) return null;
+  const juzNumber = parseInt(numMatch[0], 10);
+  const partMatch = normalized.match(/[AB]$/);
+  const part = (partMatch?.[0] as 'A' | 'B' | undefined) || 'A';
+  return computeSelectionExam(juzNumber, part);
+}
+
+/**
+ * Returns true ONLY for targets that do not require a selection/re-enrollment written exam
+ * (Juz 30A or legacy bare '30'). Note: 30B DOES require the 30A written exam.
+ */
+export function isNoSelectionExamJuz(chosenJuz?: string | null): boolean {
+  if (!chosenJuz) return false;
+  const normalized = chosenJuz.trim().toUpperCase();
+  return normalized === '30A' || normalized === '30';
+}
+
+/**
+ * Determine which juz number exam is required based on chosen juz
+ */
+export function getRequiredExamJuz(chosenJuz: string): JuzNumber | null {
+  return getRequiredSelectionExam(chosenJuz)?.juzNumber ?? null;
+}
+
+/**
  * Determine whether an exam should test only Half Juz (Package A) or Full Juz (Package A + Package B).
- * - Selection Exam (isFinalExam = false): always tests Full Juz (prerequisite juz: Package A + Package B).
+ * - Selection Exam (isFinalExam = false): handled via getRequiredSelectionExam (Package A or Package B).
  * - Final Exam (isFinalExam = true): if chosen_juz ends with 'A' (e.g. '30A', '29A', '1A', '2A', '27A'),
  *   tests only Package A; if it ends with 'B' (e.g. '30B', '29B', '28B', '1B') or has no A suffix,
  *   tests Full Juz (Package A + Package B).
@@ -146,18 +200,37 @@ export function distributeQuestionsBySection(
   return shuffleArray(selected);
 }
 
+function selectSinglePackageQuestions(
+  primaryQuestions: any[],
+  bothQuestions: any[],
+  quota: number,
+  shouldShuffle: boolean
+): any[] {
+  const selectedPrimary = distributeQuestionsBySection(primaryQuestions, quota, shouldShuffle);
+  if (selectedPrimary.length >= quota || bothQuestions.length === 0) {
+    return selectedPrimary;
+  }
+  const remainingNeeded = quota - selectedPrimary.length;
+  const selectedBoth = distributeQuestionsBySection(bothQuestions, remainingNeeded, shouldShuffle);
+  return [...selectedPrimary, ...selectedBoth];
+}
+
 /**
  * Select exam questions according to package quota rules:
- * - Half Juz Final Exam (Paket A): up to packageAQuota questions from Package A (plus 'Both' if needed)
- * - Full Juz Exam (Ujian Seleksi & Ujian Akhir Paket B):
- *   up to packageAQuota questions from Package A + up to packageBQuota questions from Package B
- *   (max packageAQuota + packageBQuota questions, default 50 + 50 = 100).
+ * - Selection / Re-enrollment Exam (isFinalExam = false):
+ *   * Tests ONLY the prerequisite half-juz package (A or B) from getRequiredSelectionExam(chosenJuz)
+ *     (e.g. 30B -> 30A Package A; 29A -> 30B Package B; 29B -> 29A Package A).
+ * - Half Juz Final Exam (isFinalExam = true, chosenJuz ends with A):
+ *   * Up to packageAQuota questions from Package A (plus 'Both' if needed).
+ * - Full Juz Final Exam (isFinalExam = true, chosenJuz ends with B or no suffix):
+ *   * Up to packageAQuota questions from Package A + up to packageBQuota questions from Package B.
  */
 export function selectExamQuestionsByQuota(
   allJuzQuestions: any[],
   options: {
     chosenJuz?: string | null;
     isFinalExam: boolean;
+    requiredPackage?: 'A' | 'B' | null;
     config?: {
       package_a_questions?: number | null;
       package_b_questions?: number | null;
@@ -168,7 +241,6 @@ export function selectExamQuestionsByQuota(
 ): any[] {
   const { packageAQuota, packageBQuota } = getExamPackageQuotas(options.config);
   const shouldShuffle = options.config?.shuffle_questions ?? true;
-  const halfJuzOnly = isHalfJuzFinalExam(options.chosenJuz, options.isFinalExam);
 
   const pkgAQuestions = allJuzQuestions.filter(
     (q) => (q.question_package || '').toUpperCase() === 'A'
@@ -180,12 +252,26 @@ export function selectExamQuestionsByQuota(
     (q) => !['A', 'B'].includes((q.question_package || '').toUpperCase())
   );
 
-  if (halfJuzOnly) {
-    const poolA = [...pkgAQuestions, ...pkgBothQuestions];
-    return distributeQuestionsBySection(poolA, packageAQuota, shouldShuffle);
+  // Selection / Daftar Ulang Exam: test the exact prerequisite half-juz (Package A or Package B)
+  if (!options.isFinalExam) {
+    const requiredPkg =
+      options.requiredPackage || getRequiredSelectionExam(options.chosenJuz)?.package || null;
+
+    if (requiredPkg === 'A') {
+      return selectSinglePackageQuestions(pkgAQuestions, pkgBothQuestions, packageAQuota, shouldShuffle);
+    }
+    if (requiredPkg === 'B') {
+      return selectSinglePackageQuestions(pkgBQuestions, pkgBothQuestions, packageBQuota, shouldShuffle);
+    }
   }
 
-  // Full Juz (Ujian Seleksi & Ujian Akhir Paket B):
+  // Final Exam Half Juz (Paket A)
+  const halfJuzOnly = isHalfJuzFinalExam(options.chosenJuz, options.isFinalExam);
+  if (halfJuzOnly) {
+    return selectSinglePackageQuestions(pkgAQuestions, pkgBothQuestions, packageAQuota, shouldShuffle);
+  }
+
+  // Full Juz (Final Exam Paket B or fallback when no package specified):
   // Take up to packageAQuota from Paket A and up to packageBQuota from Paket B
   const selectedA = distributeQuestionsBySection(pkgAQuestions, packageAQuota, shouldShuffle);
   const selectedB = distributeQuestionsBySection(pkgBQuestions, packageBQuota, shouldShuffle);
@@ -213,7 +299,7 @@ export function getExamTitle(juzNumber: JuzNumber): string {
  * Get exam description
  */
 export function getExamDescription(juzNumber: JuzNumber): string {
-  return `Ujian muroja'ah Juz ${juzNumber} - 100 soal pilihan ganda`;
+  return `Ujian muroja'ah Juz ${juzNumber} - soal pilihan ganda`;
 }
 
 /**

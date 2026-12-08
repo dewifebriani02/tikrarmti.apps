@@ -199,14 +199,14 @@ export async function submitTikrarRegistrationImpl(
         batchId: batch.id,
       });
 
-      const getJuzNumber = (juz: string | null | undefined) => {
-        const num = parseInt((juz || '').replace(/[^0-9]/g, ''), 10);
-        return Number.isNaN(num) ? null : num;
+      const normalizeJuzCode = (juz: string | null | undefined) => {
+        const cleaned = (juz || '').trim().toUpperCase();
+        return cleaned || null;
       };
 
-      const oldJuzNumber = getJuzNumber(existingReg?.chosen_juz);
-      const newJuzNumber = getJuzNumber(formData.chosen_juz);
-      const juzChanged = oldJuzNumber !== null && newJuzNumber !== null && oldJuzNumber !== newJuzNumber;
+      const oldJuzCode = normalizeJuzCode(existingReg?.chosen_juz);
+      const newJuzCode = normalizeJuzCode(formData.chosen_juz);
+      const juzChanged = oldJuzCode !== null && newJuzCode !== null && oldJuzCode !== newJuzCode;
 
       // Only reset written exam score when user hasn't entered daftar ulang yet
       const shouldResetExam = juzChanged && !phaseInfo.hasDaftarUlang;

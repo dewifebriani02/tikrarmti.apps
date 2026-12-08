@@ -183,6 +183,8 @@ export interface AdminQuestionEditForm {
 export interface ExamEligibility {
   isEligible: boolean;
   requiredJuz: JuzNumber | null;
+  requiredJuzCode?: string | null;
+  requiredPackage?: 'A' | 'B' | null;
   reason?: string;
   hasCompleted: boolean;
   attemptId?: string;

@@ -68,18 +68,18 @@ function PilihanGandaContent() {
 
   const [chosenJuz, setChosenJuz] = useState<string>('');
   const [examJuzNumber, setExamJuzNumber] = useState<number | null>(null);
+  const [examJuzCode, setExamJuzCode] = useState<string | null>(null);
   const [isChangingTarget, setIsChangingTarget] = useState(false);
   const [targetChangeNotice, setTargetChangeNotice] = useState<string | null>(null);
-  const newThalibahTargetOptions = [...examTargetOptions].sort((a, b) => {
+  const availableTargetOptions = [...examTargetOptions].sort((a, b) => {
     if (b.juz_number !== a.juz_number) return b.juz_number - a.juz_number;
     return (a.part || "").localeCompare(b.part || "");
   });
 
-  // New thalibah select a Bagian A memorization target. Paket B belongs to the
-  // question bank and is selected separately by the exam API.
-  const selectedExamTarget = newThalibahTargetOptions.some(option => option.code === chosenJuz)
-    ? chosenJuz
-    : newThalibahTargetOptions.find(option => option.juz_number === parseInt(chosenJuz, 10))?.code || chosenJuz;
+  const normalizedChosenJuz = chosenJuz.trim().toUpperCase();
+  const selectedExamTarget = availableTargetOptions.some(option => option.code.toUpperCase() === normalizedChosenJuz)
+    ? normalizedChosenJuz
+    : availableTargetOptions.find(option => option.juz_number === parseInt(normalizedChosenJuz, 10))?.code || normalizedChosenJuz;
 
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -189,9 +189,19 @@ function PilihanGandaContent() {
       }
 
       const result = await response.json();
+      if (result.noExamRequired) {
+        setNoExamRequired(true);
+        setChosenJuz(result.chosenJuz || '');
+        setExamJuzNumber(null);
+        setExamJuzCode(null);
+        setQuestions([]);
+        return;
+      }
+
       setQuestions(result.data || []);
       setChosenJuz(result.chosenJuz || '');
       setExamJuzNumber(result.examJuzNumber || null);
+      setExamJuzCode(result.examJuzCode || (result.examJuzNumber ? String(result.examJuzNumber) : null));
 
       // Set exam configuration
       if (result.config) {
@@ -336,9 +346,10 @@ function PilihanGandaContent() {
       if (res.ok) {
         const result = await res.json();
         const targetLabel = newTarget.toUpperCase();
+        const examLabel = result.examJuzCode || result.examJuz;
         setTargetChangeNotice(
-          result.examJuz
-            ? `Target hafalan berhasil diubah menjadi Juz ${targetLabel}. Soal yang akan muncul adalah soal Juz ${result.examJuz}. Silakan murajaah dan persiapkan hafalan Juz ${result.examJuz} sebelum memulai ujian.`
+          examLabel
+            ? `Target hafalan berhasil diubah menjadi Juz ${targetLabel}. Soal yang akan muncul adalah soal Juz ${examLabel}. Silakan murajaah dan persiapkan hafalan Juz ${examLabel} sebelum memulai ujian.`
             : `Target hafalan berhasil diubah menjadi Juz ${targetLabel}. Target Juz 30A tidak memerlukan ujian tertulis.`
         );
         // re-fetch questions
@@ -442,13 +453,13 @@ function PilihanGandaContent() {
         `Skor ukhti: ${result.score}/100\n` +
         `Jawaban benar: ${result.correctAnswers}/${result.totalQuestions}\n\n` +
         `${passed ? '🎉 Alhamdulillah! Ukhti LULUS.' : 'Mohon maaf, ukhti belum lulus.'}\n\n`;
-        
+
       if (result.downgradedTo30A) {
         alertMsg += `⚠️ PERHATIAN: Karena kesempatan ujian telah habis dan ukhti belum mencapai nilai kelulusan, target hafalan ukhti disesuaikan menjadi Juz 30A.\n\n`;
       }
-        
+
       alertMsg += `Halaman akan dialihkan...`;
-      
+
       alert(alertMsg);
 
       // Redirect after showing the alert
@@ -571,7 +582,7 @@ function PilihanGandaContent() {
             <div>
               <h1 className="text-2xl font-bold text-gray-900 mb-2">Tidak Ada Ujian</h1>
               <p className="text-gray-600">
-                Untuk pilihan Juz 30A atau 30B, tidak ada ujian pilihan ganda yang diperlukan.
+                Untuk pilihan Juz 30A, tidak ada ujian pilihan ganda yang diperlukan.
               </p>
             </div>
             <Button
@@ -642,6 +653,8 @@ function PilihanGandaContent() {
     );
   }
 
+  const displayExamJuz = examJuzCode || (examJuzNumber ? String(examJuzNumber) : '-');
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
         {/* Registration Data Card */}
@@ -679,10 +692,11 @@ function PilihanGandaContent() {
                 <AlertDescription className="text-blue-800">
                   <strong>Informasi Ujian:</strong>
                   <ul className="list-disc list-inside mt-2 space-y-1">
+                    <li>Materi ujian: <strong>Juz {displayExamJuz}</strong></li>
                     <li>Jumlah soal: {questions.length} pertanyaan</li>
                     <li>Waktu: {isTimerEnabled ? (examConfig ? `${examConfig.durationMinutes} menit (${(examConfig.durationMinutes / 60).toFixed(1)} jam)` : '30 menit') : 'Tanpa batas waktu (Timer Dinonaktifkan)'}</li>
                     <li>Nilai lulus: {examConfig ? `${examConfig.passingScore}/100` : '70/100'}</li>
-                    <li>Soal tidak wajib diisi semua</li>
+                    <li>Semua soal wajib dijawab sebelum dikirim</li>
                     {examConfig?.maxAttempts && <li>Maksimal percobaan: {examConfig.maxAttempts}x</li>}
                   </ul>
                 </AlertDescription>
@@ -702,7 +716,7 @@ function PilihanGandaContent() {
                 <Alert className="bg-amber-50 border-amber-200">
                   <AlertCircle className="h-5 w-5 text-amber-600" />
                   <AlertDescription className="text-amber-900">
-                    <p className="mb-2"><strong>Wajib Murajaah:</strong> Pastikan Ukhti sudah melakukan <em>murajaah</em> (mengulang hafalan) dengan matang untuk juz yang diujikan. Jika belum yakin, silakan murajaah terlebih dahulu sebelum menekan tombol mulai.</p>
+                    <p className="mb-2"><strong>Wajib Murajaah:</strong> Pastikan Ukhti sudah melakukan <em>murajaah</em> (mengulang hafalan) dengan matang untuk <strong>Juz {displayExamJuz}</strong>. Jika belum yakin, silakan murajaah terlebih dahulu sebelum menekan tombol mulai.</p>
                     <p className="font-semibold mt-3">Kisi-kisi Ujian (Kategori Soal):</p>
                     <ul className="list-disc list-inside mt-1 space-y-1 text-sm text-amber-800">
                       <li><strong>Sambung Ayat:</strong> Melanjutkan ayat, menebak ayat sebelumnya, atau melanjutkan ke ayat setelahnya.</li>
@@ -718,22 +732,22 @@ function PilihanGandaContent() {
                 <h3 className="font-semibold text-gray-900">Ubah Target Hafalan (Opsional):</h3>
                 <div className="bg-gray-50 border p-4 rounded-lg space-y-3">
                   <p className="text-sm text-gray-700">
-                    Target hafalan Ukhti saat ini adalah <strong>Juz {chosenJuz}</strong>. 
-                    Maka soal ujian yang harus dikerjakan adalah soal <strong>Juz {examJuzNumber}</strong>.
+                    Target hafalan Ukhti saat ini adalah <strong>Juz {chosenJuz}</strong>.
+                    Maka soal ujian yang harus dikerjakan adalah soal <strong>Juz {displayExamJuz}</strong>.
                   </p>
                   {!isFinalExam && (
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                      <select 
+                      <select
                         className="p-2 border rounded-md text-sm bg-white focus:ring-2 focus:ring-green-500 flex-grow"
                         value={selectedExamTarget}
                         onChange={(e) => handleChangeTargetJuz(e.target.value)}
-                        disabled={isChangingTarget || examTargetsLoading || newThalibahTargetOptions.length === 0}
+                        disabled={isChangingTarget || examTargetsLoading || availableTargetOptions.length === 0}
                       >
                         {examTargetsLoading && <option value={chosenJuz}>Memuat pilihan juz...</option>}
-                        {!examTargetsLoading && newThalibahTargetOptions.length === 0 && (
+                        {!examTargetsLoading && availableTargetOptions.length === 0 && (
                           <option value={chosenJuz}>Belum ada target juz yang dibuka</option>
                         )}
-                        {newThalibahTargetOptions.map(option => (
+                        {availableTargetOptions.map(option => (
                           <option key={option.code} value={option.code}>
                             Juz {option.code}
                           </option>
@@ -752,9 +766,9 @@ function PilihanGandaContent() {
                   )}
                   {!isFinalExam && (
                     <div className="pt-2 border-t mt-2">
-                      <Button 
+                      <Button
                         onClick={handleSkipExam}
-                        variant="destructive" 
+                        variant="destructive"
                         className="w-full sm:w-auto"
                         disabled={isChangingTarget}
                       >
@@ -772,7 +786,7 @@ function PilihanGandaContent() {
                   <li>Baca setiap pertanyaan dengan teliti</li>
                   <li>Pilih salah satu jawaban yang paling tepat</li>
                   <li>Gunakan tombol "Sebelumnya" dan "Selanjutnya" untuk navigasi</li>
-                  <li>Soal yang tidak diisi akan dianggap salah</li>
+                  <li>Semua soal wajib dijawab sebelum menekan "Submit Jawaban"</li>
                   <li>Klik "Submit Jawaban" jika sudah selesai</li>
                   <li>Waktu habis = otomatis submit</li>
                   <li>Jangan lupa mengucapkan <em>Alhamdulillah</em> setelah selesai</li>
@@ -895,7 +909,7 @@ function PilihanGandaContent() {
                   {questions[currentQuestion].options?.map((option, idx) => {
                     const optText = (option as any).option_text || option.text;
                     const isSelected = answers[questions[currentQuestion].id] === optText;
-                    
+
                     return (
                       <div
                         key={idx}

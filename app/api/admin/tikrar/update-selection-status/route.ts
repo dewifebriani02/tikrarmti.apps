@@ -3,6 +3,7 @@ import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { getClientIp, getUserAgent, logAudit } from '@/lib/audit-log';
 import { upgradeRegistrationsUsersToThalibah } from '@/lib/thalibah-role-guard';
+import { getRequiredSelectionExam } from '@/lib/exam-utils';
 
 const supabaseAdmin = createSupabaseAdmin();
 
@@ -90,8 +91,7 @@ export async function POST(request: NextRequest) {
     // 2. Oral test failers go to Pra-Tikrar (waitlist status)
     // 3. Written test is only for halaqah placement (juz adjustment)
     // 4. Juz adjustment rules (if written test score < threshold):
-    //    - Juz 28A/28B → Juz 29A
-    //    - Juz 1A/1B or Juz 29A/29B → Juz 30A
+    //    Step back to the prerequisite half-juz (e.g. 30B -> 30A, 29B -> 29A, 29A -> 30B, 28B -> 28A, 28A -> 29B, 1A -> 30B)
     const idsToSelect: string[] = [];
     const idsToPraTikrar: string[] = [];
     const juzAdjustments: { id: string; original_juz: string; adjusted_juz: string; reason: string }[] = [];
@@ -111,14 +111,9 @@ export async function POST(request: NextRequest) {
 
         // Check if juz adjustment is needed (written quiz score < threshold)
         if (examScore !== null && examScore !== undefined && examScore < threshold) {
-          // Juz 28A/28B → Juz 29A
-          if (chosenJuz === '28A' || chosenJuz === '28B' || chosenJuz === '28') {
-            finalJuz = '29A';
-            adjustmentReason = `Nilai pilihan ganda ${examScore} < ${threshold}, juz disesuaikan dari ${chosenJuz} ke ${finalJuz}`;
-          }
-          // Juz 1A/1B or Juz 29A/29B → Juz 30A
-          else if (chosenJuz === '1A' || chosenJuz === '1B' || chosenJuz === '29A' || chosenJuz === '29B' || chosenJuz === '29' || chosenJuz === '1') {
-            finalJuz = '30A';
+          const prereq = getRequiredSelectionExam(chosenJuz);
+          if (prereq) {
+            finalJuz = prereq.code;
             adjustmentReason = `Nilai pilihan ganda ${examScore} < ${threshold}, juz disesuaikan dari ${chosenJuz} ke ${finalJuz}`;
           }
 
@@ -173,7 +168,7 @@ export async function POST(request: NextRequest) {
       console.log('[UpdateSelectionStatus] Updating', idsToSelect.length, 'registrations to "selected" (Tikrar Tahfidz MTI)');
       const result = await supabaseAdmin
         .from('pendaftaran_tikrar_tahfidz')
-        .update({ 
+        .update({
           status: 'approved',
           selection_status: 'selected'
         })
@@ -203,7 +198,7 @@ export async function POST(request: NextRequest) {
       console.log('[UpdateSelectionStatus] Updating', idsToPraTikrar.length, 'registrations to "waitlist" (Pra-Tikrar class)');
       const result = await supabaseAdmin
         .from('pendaftaran_tikrar_tahfidz')
-        .update({ 
+        .update({
           status: 'approved',
           selection_status: 'waitlist'
         })

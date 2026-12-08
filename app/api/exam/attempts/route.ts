@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { logger } from '@/lib/logger-secure';
-import { getRequiredExamJuz, selectExamQuestionsByQuota } from '@/lib/exam-utils';
+import {
+  getRequiredSelectionExam,
+  isNoSelectionExamJuz,
+  selectExamQuestionsByQuota
+} from '@/lib/exam-utils';
 import { getEffectiveChosenJuz } from '@/lib/exam-registration';
 
 const supabaseAdmin = createSupabaseAdmin();
@@ -177,16 +181,18 @@ export async function POST(request: NextRequest) {
     const chosenJuz = isFinalExam
       ? await getEffectiveChosenJuz(supabaseAdmin, user.id, registration)
       : registration.chosen_juz;
-    const examJuzNumber = isFinalExam
-      ? parseInt(chosenJuz?.match(/\d+/)?.[0] || '0', 10)
-      : getRequiredExamJuz(chosenJuz);
 
-    if (!isFinalExam && !examJuzNumber && parseInt(chosenJuz?.match(/\d+/)?.[0] || '0') === 30) {
+    if (!isFinalExam && isNoSelectionExamJuz(chosenJuz)) {
       return NextResponse.json({
-        error: 'No exam required for Juz 30',
-        details: 'Target Juz 30 tidak memerlukan ujian tertulis'
+        error: 'No exam required for Juz 30A',
+        details: 'Target Juz 30A tidak memerlukan ujian tertulis'
       }, { status: 400 });
     }
+
+    const requiredSelection = isFinalExam ? null : getRequiredSelectionExam(chosenJuz);
+    const examJuzNumber = isFinalExam
+      ? parseInt(chosenJuz?.match(/\d+/)?.[0] || '0', 10)
+      : (requiredSelection?.juzNumber ?? null);
 
     if (!examJuzNumber || examJuzNumber < 1 || examJuzNumber > 30) {
       return NextResponse.json({
@@ -233,6 +239,7 @@ export async function POST(request: NextRequest) {
     const sampledQuotaCount = selectExamQuestionsByQuota(questions, {
       chosenJuz,
       isFinalExam,
+      requiredPackage: requiredSelection?.package,
       config
     }).length;
     const attemptTotalQuestions = processedAnswers.length || sampledQuotaCount || questions.length;
@@ -668,13 +675,15 @@ export async function PUT(request: NextRequest) {
 
     // Keep autosave on the same shared target-to-exam mapping.
     const chosenJuz = registration.chosen_juz;
-    const examJuzNumber = getRequiredExamJuz(chosenJuz);
 
-    if (!examJuzNumber && parseInt(chosenJuz?.match(/\d+/)?.[0] || '0') === 30) {
+    if (isNoSelectionExamJuz(chosenJuz)) {
       return NextResponse.json({
-        error: 'No exam required for Juz 30'
+        error: 'No exam required for Juz 30A'
       }, { status: 400 });
     }
+
+    const requiredSelection = getRequiredSelectionExam(chosenJuz);
+    const examJuzNumber = requiredSelection?.juzNumber ?? null;
 
     if (!examJuzNumber) {
       return NextResponse.json({
@@ -705,6 +714,7 @@ export async function PUT(request: NextRequest) {
     const sampledQuotaCount = selectExamQuestionsByQuota(questions, {
       chosenJuz,
       isFinalExam: false,
+      requiredPackage: requiredSelection?.package,
       config
     }).length;
     const draftTotalQuestions = sampledQuotaCount || questions.length;

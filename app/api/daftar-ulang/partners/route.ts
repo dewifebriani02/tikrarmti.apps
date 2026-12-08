@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createSupabaseAdmin } from '@/lib/supabase'
 import { lockedSelfMatchPartnerId, isPartnerChoiceLocked } from '@/lib/partner-choice'
+import { isNoSelectionExamJuz } from '@/lib/exam-utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -58,7 +59,7 @@ export async function GET(request: NextRequest) {
         { status: 403 }
       )
     }
-    
+
     // Use admin client to bypass RLS when searching for other participants
     const adminClient = createSupabaseAdmin()
 
@@ -69,7 +70,7 @@ export async function GET(request: NextRequest) {
       .select('user_id, full_name, chosen_juz, main_time_slot, backup_time_slot, domicile, timezone, birth_date, wa_phone, selection_status, oral_total_score, exam_status, exam_score')
       .eq('batch_id', registration.batch_id)
       .neq('user_id', user.id) // Exclude current user
-      
+
     if (errTest) {
       console.error('Error fetching rawAllThalibah:', errTest)
     }
@@ -84,13 +85,13 @@ export async function GET(request: NextRequest) {
       .from('daftar_ulang_submissions')
       .select('user_id, partner_user_id, partner_type, partner_status, akad_url, akad_files, status')
       .eq('batch_id', registration.batch_id)
-      
+
     if (errSub) {
       console.error('Error fetching allSubmissions:', errSub)
     }
 
     const submissions = allSubmissions || []
-    
+
     // Map of user_id -> partner_user_id they selected (for self_match)
     const userChoices = new Map<string, string>()
     const lockedUsersSet = new Set<string>() // Users who have submitted (any type)
@@ -175,19 +176,19 @@ export async function GET(request: NextRequest) {
     // Filter available partners based on logic
     const partners = (allSelectedThalibah || []).filter((reg: any) => {
       const partnerId = reg.user_id
-      
+
       // 1. If they are part of a mutual match (with ANYONE), exclude them entirely
       if (mutualMatchesSet.has(partnerId)) {
         return false
       }
-      
+
       // 2. If they have submitted any form, unless they explicitly chose the current user via self_match, exclude them
       // (They are locked to someone else, or to system_match/family)
       const theirChoice = userChoices.get(partnerId)
       if (lockedUsersSet.has(partnerId) && theirChoice !== user.id) {
         return false
       }
-      
+
       // 3. Otherwise, they are available
       return true
     }).map((reg: any) => {
@@ -200,7 +201,7 @@ export async function GET(request: NextRequest) {
       let readiness_level = 3;
       let status_label = '📝 Baru Lulus';
 
-      const hasWritten = (reg.exam_status === 'completed' || reg.exam_score != null) || (reg.chosen_juz || '').toUpperCase().startsWith('30');
+      const hasWritten = (reg.exam_status === 'completed' || reg.exam_score != null) || isNoSelectionExamJuz(reg.chosen_juz);
       const hasPassedQuiz = quizPassedUsersSet.has(reg.user_id);
 
       if (usersWithAkadSet.has(reg.user_id)) {

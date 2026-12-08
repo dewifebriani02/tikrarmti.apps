@@ -51,20 +51,20 @@ export async function POST(request: Request) {
 
     const passingScore = config?.passing_score || 80;
 
-    // Find all selected users in active batch who haven't passed the exam (and target is not Juz 30)
+    // Find all selected users in active batch who haven't passed the exam (only 30A has no exam; 30B requires 30A exam)
     const { data: pendaftarans, error: fetchError } = await supabaseAdmin
       .from('pendaftaran_tikrar_tahfidz')
       .select(`
-        id, 
-        user_id, 
-        chosen_juz, 
-        exam_score, 
+        id,
+        user_id,
+        chosen_juz,
+        exam_score,
         exam_status,
         selection_status
       `)
       .eq('batch_id', activeBatch.id)
       .eq('selection_status', 'selected')
-      .not('chosen_juz', 'in', '("30A","30B","30")');
+      .not('chosen_juz', 'in', '("30A","30")');
 
     if (fetchError) {
       throw fetchError;
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
     const toDowngrade = (pendaftarans || []).filter(p => p.exam_score === null || p.exam_score < passingScore);
 
     if (toDowngrade.length === 0) {
-      return NextResponse.json({ 
+      return NextResponse.json({
         message: 'Tidak ada thalibah yang perlu di-downgrade.',
         downgradedCount: 0
       });

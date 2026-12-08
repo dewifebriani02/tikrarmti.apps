@@ -10,6 +10,7 @@ import { CheckCircle, AlertCircle, Clock, Users, Calendar, Upload, Download, Che
 import { UserProfileCard } from '@/components/UserProfileCard'
 import { parseAkadFiles } from '@/lib/utils'
 import { isPartnerChoiceLocked } from '@/lib/partner-choice'
+import { isNoSelectionExamJuz } from '@/lib/exam-utils'
 import { useFormSettings } from '@/hooks/useFormSettings'
 
 type Step = 'confirm' | 'pengabdian' | 'akad' | 'halaqah' | 'partner' | 'success'
@@ -197,27 +198,16 @@ function DaftarUlangContent() {
           return
         }
 
-        // Check if user has taken the written test (unless they are alumni)
-        let isAlumnus = false;
-        try {
-          const alumniRes = await fetch('/api/alumni/testimonial/my');
-          if (alumniRes.ok) {
-            const alumniData = await alumniRes.json();
-            isAlumnus = alumniData?.isAlumni === true;
-          }
-        } catch (e) {
-          console.error('Error fetching alumni status:', e);
-        }
-
+        // Check if user has taken the written test (applies equally to new thalibah and alumni; only Juz 30A is exempt)
         const hasWritten = !!(
           selectedRegistration.exam_status === 'completed' ||
           selectedRegistration.exam_score != null ||
           selectedRegistration.exam_submitted_at != null
         );
 
-        const isJuz30 = (selectedRegistration.chosen_juz || '').toUpperCase().startsWith('30');
+        const isNoExamJuz = isNoSelectionExamJuz(selectedRegistration.chosen_juz);
 
-        if (!hasWritten && !isAlumnus && !isJuz30) {
+        if (!hasWritten && !isNoExamJuz) {
           toast.error('Ukhti harus menyelesaikan Test Tertulis terlebih dahulu sebelum mengisi formulir Daftar Ulang.');
           // Redirect them to the test or user journey
           const batchParam = selectedRegistration.batch_id ? `?batchId=${selectedRegistration.batch_id}` : '';

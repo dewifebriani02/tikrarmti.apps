@@ -1,6 +1,7 @@
 import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { NextRequest, NextResponse } from 'next/server';
+import { isNoSelectionExamJuz } from '@/lib/exam-utils';
 
 // GET /api/thalibah/eligibility - Check thalibah graduation eligibility and available programs
 const supabaseAdmin = createSupabaseAdmin();
@@ -46,11 +47,11 @@ export async function GET(request: NextRequest) {
     const examCompleted = registration.exam_status === 'completed';
     const examJuz = registration.exam_juz_number;
 
-    // Juz 30 exception: doesn't require exam
-    const isJuz30Exception = examJuz === 30;
+    // Only Juz 30A doesn't require written selection exam (30B requires 30A exam)
+    const isJuz30AException = isNoSelectionExamJuz(registration.chosen_juz);
 
     // Determine graduation status
-    const isGraduated = oralPassed && (examCompleted || isJuz30Exception);
+    const isGraduated = oralPassed && (examCompleted || isJuz30AException);
 
     // Determine eligible programs based on graduation status
     let eligiblePrograms: string[];

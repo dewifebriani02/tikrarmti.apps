@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { logger } from '@/lib/logger-secure';
-import { getRequiredExamJuz } from '@/lib/exam-utils';
+import { getRequiredSelectionExam } from '@/lib/exam-utils';
 import { getEffectiveChosenJuz } from '@/lib/exam-registration';
 import { ExamEligibility } from '@/types/exam';
 
@@ -160,35 +160,24 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Check if user is Alumni
-    const isAlumni = false; // Could check from registrations or user profile
+    // Selection / Daftar Ulang exam rules apply equally to both alumni and new thalibah:
+    // Only Juz 30A has no written exam; 30B -> 30A, XB -> XA, XA -> previous Juz B.
+    const requiredExam = getRequiredSelectionExam(registration.chosen_juz);
 
-    if (isAlumni) {
-      // Alumni can take any exam
-      const eligibility: ExamEligibility = {
-        isEligible: true,
-        requiredJuz: null,
-        hasCompleted: false,
-        maxAttempts: 3,
-        attemptsUsed: 0,
-        attemptsRemaining: 3
-      };
-      return NextResponse.json({ data: eligibility });
-    }
-
-    // Determine required exam juz based on chosen_juz
-    const requiredJuz = getRequiredExamJuz(registration.chosen_juz);
-
-    if (!requiredJuz) {
-      // Juz 30 target doesn't require an exam
+    if (!requiredExam) {
+      // Juz 30A target doesn't require an exam
       const eligibility: ExamEligibility = {
         isEligible: false,
         requiredJuz: null,
+        requiredJuzCode: null,
+        requiredPackage: null,
         reason: `No exam required for ${registration.chosen_juz}`,
         hasCompleted: false
       };
       return NextResponse.json({ data: eligibility });
     }
+
+    const requiredJuz = requiredExam.juzNumber;
 
     // Fetch configuration
     const { data: config } = await supabaseAdmin
@@ -222,6 +211,8 @@ export async function GET(request: NextRequest) {
     const eligibility: ExamEligibility = {
       isEligible: !hasPassed && attemptsRemaining > 0,
       requiredJuz,
+      requiredJuzCode: requiredExam.code,
+      requiredPackage: requiredExam.package,
       hasCompleted: hasPassed,
       maxAttempts,
       attemptsUsed,

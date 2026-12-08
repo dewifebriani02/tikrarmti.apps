@@ -22,6 +22,7 @@ import { useBatchTimeline } from '@/hooks/useBatchTimeline';
 import { formatFullDateIndo, formatDateIndo, getDayNameIndo, toHijri } from '@/lib/utils/date-helpers';
 import { getRoleRank, ROLE_RANKS, isStaff } from '@/lib/roles';
 import { cn } from '@/lib/utils';
+import { isNoSelectionExamJuz } from '@/lib/exam-utils';
 
 // Extended type for tikrar registration with all fields from pendaftaran_tikrar_tahfidz table
 interface TikrarRegistration extends Pendaftaran {
@@ -424,7 +425,7 @@ export default function PerjalananSaya() {
     };
   }, [user, registrations, batch, isAlumnus, batchId]);
 
-  const isJuz30 = registrationStatus?.chosenJuz?.startsWith('30') || false;
+  const isJuz30 = isNoSelectionExamJuz(registrationStatus?.chosenJuz);
 
   const isLoading = authLoading || registrationsLoading || akadQuizLoading;
 
@@ -620,11 +621,11 @@ export default function PerjalananSaya() {
           { 
             name: 'Test Tertulis', 
             date: formatDateRangeShort(batch?.re_enrollment_date, batch?.opening_class_date),
-            done: isAlumnus || isPraTikrar || isJuz30 || (hasFormPendaftaran && hasWritten), 
-            data: (isAlumnus || isPraTikrar || isJuz30) ? `Tidak wajib (${isPraTikrar ? 'Pra-Tikrar' : (isJuz30 ? 'Juz 30' : 'Alumni')}) ✓` : (hasFormPendaftaran && hasWritten ? 'Selesai ✓' : (registrationStatus?.examScore != null ? `Nilai: ${registrationStatus.examScore} (Belum Lulus)` : (hasFormPendaftaran ? 'Penempatan juz (bukan kelulusan)' : 'Isi form dahulu'))), 
+            done: isPraTikrar || isJuz30 || (hasFormPendaftaran && hasWritten), 
+            data: (isPraTikrar || isJuz30) ? `Tidak wajib (${isPraTikrar ? 'Pra-Tikrar' : 'Juz 30A'}) ✓` : (hasFormPendaftaran && hasWritten ? 'Selesai ✓' : (registrationStatus?.examScore != null ? `Nilai: ${registrationStatus.examScore} (Belum Lulus)` : (hasFormPendaftaran ? 'Penempatan juz (bukan kelulusan)' : 'Isi form dahulu'))), 
             reviewType: hasFormPendaftaran && (hasWritten || registrationStatus?.examScore != null) ? 'written' : null,
             isLocked: !hasFormPendaftaran || !isSelectionDone || (!isSelectionPassed && !isPraTikrar),
-            isTestAction: hasFormPendaftaran && !isAlumnus && !isPraTikrar && !isJuz30 && !hasWritten && isSelectionDone && isSelectionPassed,
+            isTestAction: hasFormPendaftaran && !isPraTikrar && !isJuz30 && !hasWritten && isSelectionDone && isSelectionPassed,
             // Uploading the akad must not close the written-exam portal. The exam
             // remains available independently until the re-enrollment period ends.
             isTestDisabled: !isSelectionDone || !isSelectionPassed || !isReEnrollmentStarted || isReEnrollmentDoneByDate,
@@ -666,7 +667,7 @@ export default function PerjalananSaya() {
             data: isPraTikrar ? 'Tidak wajib (Pra-Tikrar) ✓' : (() => {
               if (!hasAkadFiles) return 'Belum submit akad';
               if (!isAkadSubmitted) return 'Silakan klik Mulai di Upload Akad terlebih dahulu';
-              if (!isAlumnus && !isPraTikrar && !isJuz30 && !hasWritten) return 'Selesaikan Test Tertulis terlebih dahulu';
+              if (!isPraTikrar && !isJuz30 && !hasWritten) return 'Selesaikan Test Tertulis terlebih dahulu';
               // Build detailed status showing what's done and what's missing
               const parts: string[] = [];
               parts.push(hasHalaqah ? `Halaqah: ✓` : `Halaqah belum dipilih`);
@@ -689,9 +690,9 @@ export default function PerjalananSaya() {
             })(),
             pairingType: pairingData?.partner_details?.partner_type,
             reviewType: hasPartner ? 'pairing' : null,
-            isLocked: !hasAkad || (!isAlumnus && !isPraTikrar && !isJuz30 && !hasWritten),
-            isTestAction: !isPraTikrar && hasAkad && (isAlumnus || isPraTikrar || isJuz30 || hasWritten) && !(hasHalaqah && hasPartnerSelection),
-            isTestDisabled: !hasAkad || (!isAlumnus && !isPraTikrar && !isJuz30 && !hasWritten) || isReEnrollmentDoneByDate,
+            isLocked: !hasAkad || (!isPraTikrar && !isJuz30 && !hasWritten),
+            isTestAction: !isPraTikrar && hasAkad && (isPraTikrar || isJuz30 || hasWritten) && !(hasHalaqah && hasPartnerSelection),
+            isTestDisabled: !hasAkad || (!isPraTikrar && !isJuz30 && !hasWritten) || isReEnrollmentDoneByDate,
             testUrl: `/pilih-pasangan?batchId=${batchId}`,
             isEditAction: !isPraTikrar && hasAkad && hasHalaqah && hasPartnerSelection,
             isEditDisabled: isReEnrollmentDoneByDate || isPartnerSubmitted,

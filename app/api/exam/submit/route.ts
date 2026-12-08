@@ -6,7 +6,7 @@ import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { logger } from '@/lib/logger-secure';
 import { ExamSubmitRequest, ExamAnswer } from '@/types/exam';
-import { calculateScore } from '@/lib/exam-utils';
+import { calculateScore, getRequiredSelectionExam } from '@/lib/exam-utils';
 
 const supabaseAdmin = createSupabaseAdmin();
 
@@ -188,7 +188,7 @@ export async function POST(request: NextRequest) {
     // Selection-only demotion & registration status update (never mutate selection fields on final-exam)
     if (!isFinalExam) {
       if (!passed && totalSubmitted >= maxAttempts) {
-        // Demotion logic! Get chosen_juz from registration
+        // Demotion logic: step back to the prerequisite half-juz (e.g. 30B -> 30A, 29B -> 29A, 29A -> 30B, 1A -> 30B)
         const { data: reg } = await supabaseAdmin
           .from('pendaftaran_tikrar_tahfidz')
           .select('chosen_juz')
@@ -196,17 +196,8 @@ export async function POST(request: NextRequest) {
           .single();
 
         if (reg && reg.chosen_juz) {
-          // Demotion logic: 30 -> 30, 29 -> 30, 28 -> 29, 1 -> 30, 2 -> 1, N -> N-1
-          const targetJuzNum = parseInt(reg.chosen_juz.replace(/[AB]/g, '') || '0');
-          const suffix = reg.chosen_juz.replace(/\d/g, '');
-          let newJuzNum = targetJuzNum;
-
-          if (targetJuzNum === 29) newJuzNum = 30;
-          else if (targetJuzNum === 28) newJuzNum = 29;
-          else if (targetJuzNum === 1) newJuzNum = 30;
-          else if (targetJuzNum >= 2 && targetJuzNum <= 27) newJuzNum = targetJuzNum - 1;
-
-          finalJuz = `${newJuzNum}${suffix}`;
+          const prereq = getRequiredSelectionExam(reg.chosen_juz);
+          finalJuz = prereq ? prereq.code : '30A';
         }
       }
 

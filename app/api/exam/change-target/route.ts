@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { logger } from '@/lib/logger-secure';
-import { getRequiredExamJuz } from '@/lib/exam-utils';
+import { getRequiredSelectionExam } from '@/lib/exam-utils';
 
 const supabaseAdmin = createSupabaseAdmin();
 
@@ -99,8 +99,9 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Pilihan juz tidak dibuka untuk batch ini' }, { status: 400 });
       }
 
-      const requiredExamJuz = getRequiredExamJuz(normalizedTarget);
-      const isNoExamTarget = !requiredExamJuz;
+      const requiredExam = getRequiredSelectionExam(normalizedTarget);
+      const requiredExamJuz = requiredExam?.juzNumber ?? null;
+      const isNoExamTarget = !requiredExam;
 
       // User wants to change their target juz before exam
       const { error: updateError } = await supabaseAdmin
@@ -114,7 +115,11 @@ export async function POST(request: NextRequest) {
                 exam_juz_number: null,
                 exam_score: 0,
               }
-            : {}),
+            : {
+                exam_status: 'not_started',
+                exam_juz_number: null,
+                exam_score: null,
+              }),
         })
         .eq('id', registration.id);
 
@@ -138,7 +143,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         message: 'Target juz updated successfully',
         newJuz: normalizedTarget,
-        examJuz: requiredExamJuz
+        examJuz: requiredExamJuz,
+        examJuzCode: requiredExam?.code ?? null,
+        examPackage: requiredExam?.package ?? null,
       });
     }
 

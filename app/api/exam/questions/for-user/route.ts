@@ -1,21 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
-import { selectExamQuestionsByQuota, shuffleArray } from '@/lib/exam-utils';
+import {
+  getRequiredSelectionExam,
+  isNoSelectionExamJuz,
+  selectExamQuestionsByQuota,
+  shuffleArray
+} from '@/lib/exam-utils';
 import { getEffectiveChosenJuz } from '@/lib/exam-registration';
 
 const supabaseAdmin = createSupabaseAdmin();
 
 // GET: Fetch exam questions for user based on their chosen_juz
-// Logic:
-// - Juz 28A or 28B -> Exam Juz 29
-// - Juz 29A or 29B -> Exam Juz 30
-// - Juz 1A or 1B -> Exam Juz 30
-// - Juz 30A or 30B -> No exam (starting target)
-// - Only available during selection dates of active open batch
-// - Question quota rules (configurable in Admin exam_configurations):
-//   * Full Juz Exam (Ujian Seleksi & Ujian Akhir Paket B): package_a_questions (50) + package_b_questions (50) = max 100 questions
-//   * Half Juz Final Exam (Ujian Akhir Paket A): package_a_questions (50) questions from Paket A only
+// Selection / Daftar Ulang Exam prerequisite rules (same for new thalibah & alumni):
+// - Juz 30A -> No written exam required (starting target)
+// - Juz XB (e.g. 30B, 29B, 28B, 27B, 1B, 2B) -> Must pass Juz XA (same juz, Package A)
+// - Juz XA (e.g. 29A -> 30B, 28A -> 29B, 27A -> 28B, 1A -> 30B, 2A -> 1B) -> Must pass previous Juz B (Package B)
+// Final Exam rules:
+// - Uses confirmed_chosen_juz from daftar ulang (falls back to registration.chosen_juz)
+// - Ends with A -> Package A only; Ends with B -> Package A + Package B
 export async function GET(request: NextRequest) {
   try {
     const supabase = createServerClient();
@@ -89,7 +92,7 @@ export async function GET(request: NextRequest) {
         const today = new Date();
         const startDate = new Date(examStartDate);
         const endDate = new Date(examEndDate);
-        
+
         // Zero-out the time parts for pure date-range comparison
         today.setHours(0, 0, 0, 0);
         startDate.setHours(0, 0, 0, 0);
@@ -143,18 +146,21 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Determine required exam juz based on chosen_juz
+    // Determine required exam juz & package based on chosen_juz
     // Final exam follows the juz confirmed during daftar ulang (falls back to registration)
     const chosenJuz = isFinalExam
       ? await getEffectiveChosenJuz(supabaseAdmin, user.id, registration)
       : registration.chosen_juz;
     let requiredJuzNumber: number | null = null;
+    let requiredPackage: 'A' | 'B' | null = null;
+    let examJuzCode: string | null = null;
 
     if (isFinalExam) {
       // Final exam: use the thalibah's own chosen juz directly
-      const juzNum = parseInt(chosenJuz?.replace(/[AB]/g, '') || '0');
+      const juzNum = parseInt(chosenJuz?.replace(/[AB]/gi, '') || '0', 10);
       if (juzNum >= 1 && juzNum <= 30) {
         requiredJuzNumber = juzNum;
+        examJuzCode = chosenJuz?.trim().toUpperCase() || String(juzNum);
       } else {
         return NextResponse.json({
           error: 'Invalid chosen_juz',
@@ -162,32 +168,29 @@ export async function GET(request: NextRequest) {
         }, { status: 400 });
       }
     } else {
-      // Selection exam: map to the previous juz in the sequence (30 -> 29 -> 28 -> 1 -> 2 ... 27)
-      const targetJuzNum = parseInt(chosenJuz?.replace(/[AB]/g, '') || '0');
-      
-      if (targetJuzNum === 30) {
+      // Selection / Daftar Ulang exam:
+      // Only Juz 30A has no exam. 30B -> 30A, XB -> XA, XA -> previous Juz B
+      if (isNoSelectionExamJuz(chosenJuz)) {
         return NextResponse.json({
           data: [],
           total: 0,
-          message: 'Target Juz 30 tidak memerlukan ujian tertulis',
-          noExamRequired: true
+          message: 'Target Juz 30A tidak memerlukan ujian tertulis',
+          noExamRequired: true,
+          chosenJuz
         });
-      } else if (targetJuzNum === 29) {
-        requiredJuzNumber = 30;
-      } else if (targetJuzNum === 28) {
-        requiredJuzNumber = 29;
-      } else if (targetJuzNum === 27) {
-        requiredJuzNumber = 28;
-      } else if (targetJuzNum === 1) {
-        requiredJuzNumber = 30;
-      } else if (targetJuzNum >= 2 && targetJuzNum <= 26) {
-        requiredJuzNumber = targetJuzNum - 1;
-      } else {
+      }
+
+      const requiredSelection = getRequiredSelectionExam(chosenJuz);
+      if (!requiredSelection) {
         return NextResponse.json({
           error: 'Invalid chosen_juz',
           details: `chosen_juz "${chosenJuz}" tidak valid`
         }, { status: 400 });
       }
+
+      requiredJuzNumber = requiredSelection.juzNumber;
+      requiredPackage = requiredSelection.package;
+      examJuzCode = requiredSelection.code;
     }
 
     // Get exam configuration
@@ -248,23 +251,25 @@ export async function GET(request: NextRequest) {
     if (!questions || questions.length === 0) {
       return NextResponse.json({
         error: 'No questions available',
-        details: `Belum ada soal untuk juz ${requiredJuzNumber}`
+        details: `Belum ada soal untuk Juz ${examJuzCode || requiredJuzNumber}`
       }, { status: 404 });
     }
 
     // Apply quota rules:
-    // - Ujian Seleksi & Ujian Akhir Paket B (1 Juz penuh): package_a_questions (50) Paket A + package_b_questions (50) Paket B (max 100)
-    // - Ujian Akhir Paket A (1/2 Juz): package_a_questions (50) Paket A only
+    // - Selection Exam: prerequisite package A or B (e.g. 30B -> 30A Paket A; 29A -> 30B Paket B)
+    // - Final Exam Paket A (1/2 Juz): package_a_questions (50) Paket A only
+    // - Final Exam Paket B (1 Juz penuh): package_a_questions (50) Paket A + package_b_questions (50) Paket B
     let processedQuestions = selectExamQuestionsByQuota(questions, {
       chosenJuz,
       isFinalExam,
+      requiredPackage,
       config
     });
 
     if (processedQuestions.length === 0) {
       return NextResponse.json({
         error: 'No questions available',
-        details: `Belum ada soal yang sesuai untuk juz ${requiredJuzNumber}`
+        details: `Belum ada soal yang sesuai untuk Juz ${examJuzCode || requiredJuzNumber}`
       }, { status: 404 });
     }
 
@@ -301,7 +306,7 @@ export async function GET(request: NextRequest) {
       let currentOptions = q.options || [];
       // ALWAYS shuffle options so that correct answer (inserted at index 0) is not always 'A'
       currentOptions = shuffleArray(currentOptions);
-      
+
       // Remove isCorrect to prevent cheating on the frontend
       const sanitizedOptions = currentOptions.map((opt: any) => ({
         text: opt.text,
@@ -359,6 +364,8 @@ export async function GET(request: NextRequest) {
       data: processedQuestions,
       total: processedQuestions.length,
       examJuzNumber: requiredJuzNumber,
+      examJuzCode,
+      examPackage: requiredPackage,
       chosenJuz: chosenJuz,
       registrationId: registration.id,
       existingAttemptId,

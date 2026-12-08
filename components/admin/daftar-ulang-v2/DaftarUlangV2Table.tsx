@@ -6,6 +6,7 @@ import { DaftarUlangSubmission } from './types';
 import { getWhatsAppUrl } from '@/lib/utils/whatsapp';
 import { cn, parseAkadFiles } from '@/lib/utils';
 import { formatMuallimahName } from '@/lib/roles';
+import { isNoSelectionExamJuz } from '@/lib/exam-utils';
 
 interface DaftarUlangV2TableProps {
   submissions: DaftarUlangSubmission[];
@@ -589,11 +590,8 @@ export function DaftarUlangV2Table({
                         </div>
                         <div className="flex flex-col mt-0.5">
                           <span className="text-[9px] text-gray-400 font-medium whitespace-nowrap">UJIAN TULIS (F3)</span>
-                          {submission.registration?.exam_score == null && submission.is_alumni && (
-                            <span className="text-[8px] text-blue-500 font-semibold">(Alumni)</span>
-                          )}
-                          {submission.registration?.exam_score == null && !submission.is_alumni && submission.registration?.chosen_juz?.startsWith('30') && (
-                            <span className="text-[8px] text-orange-500 font-semibold">(Juz 30)</span>
+                          {submission.registration?.exam_score == null && isNoSelectionExamJuz(submission.registration?.chosen_juz) && (
+                            <span className="text-[8px] text-orange-500 font-semibold">(Juz 30A)</span>
                           )}
                         </div>
                       </div>
