@@ -54,6 +54,7 @@ import { usePrayerTimes } from '@/hooks/usePrayerTimes'
 import { SWRLoadingFallback, SWRErrorFallback } from '@/lib/swr/providers'
 import { cn } from '@/lib/utils'
 import { isStaff, canManagePaidClasses } from '@/lib/roles'
+import { canShowMurojaahClient } from '@/lib/murojaah-access-client'
 import { formatDynamicNit } from '@/lib/nit'
 import { usePersona } from '@/hooks/usePersona'
 import { FinalExamPortalModal } from '@/components/dashboard/FinalExamPortalModal'
@@ -79,6 +80,7 @@ export default function DashboardContent() {
   const isImpersonating = !!(targetUserId && userRole === 'admin')
   const userRoles = user?.roles?.length ? user.roles : user?.primaryRole ? [user.primaryRole] : []
   const canOpenPaidClasses = !isImpersonating && canManagePaidClasses(userRoles)
+  const showMurojaah = canShowMurojaahClient(user as any, activePersona)
   const [isRankingModalOpen, setIsRankingModalOpen] = useState(false);
   const [isThalibahRankModalOpen, setIsThalibahRankModalOpen] = useState(false);
 
@@ -1250,15 +1252,19 @@ export default function DashboardContent() {
                 shadowColor: 'shadow-violet-500/25',
                 bgCard: 'hover:border-violet-200 hover:bg-violet-50/20'
               },
-              {
-                label: "Muraja'ah 40x",
-                desc: 'Tantangan 20 hari alumni',
-                icon: RotateCcw,
-                href: '/murojaah',
-                gradient: 'from-teal-500 to-cyan-600',
-                shadowColor: 'shadow-teal-500/25',
-                bgCard: 'hover:border-teal-200 hover:bg-teal-50/20'
-              },
+              ...(showMurojaah
+                ? [
+                    {
+                      label: "Muraja'ah 40x",
+                      desc: 'Tantangan 20 hari alumni',
+                      icon: RotateCcw,
+                      href: '/murojaah',
+                      gradient: 'from-teal-500 to-cyan-600',
+                      shadowColor: 'shadow-teal-500/25',
+                      bgCard: 'hover:border-teal-200 hover:bg-teal-50/20'
+                    }
+                  ]
+                : []),
               {
                 label: 'Sertifikat',
                 desc: 'Sertifikat digital terverifikasi',
@@ -1269,8 +1275,8 @@ export default function DashboardContent() {
                 bgCard: 'hover:border-amber-200 hover:bg-amber-50/20'
               },
               {
-                label: 'Alumni',
-                desc: 'Komunitas & mitra simak',
+                label: 'Testimoni & Alumni',
+                desc: 'Tulis testimoni & komunitas alumni',
                 icon: GraduationCap,
                 href: '/alumni',
                 gradient: 'from-indigo-500 to-blue-600',

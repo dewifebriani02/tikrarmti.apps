@@ -270,9 +270,10 @@ export async function GET(request: NextRequest) {
       [targetId]
     );
 
+    const hasOngoingProgress = totalCompletedNum > 0 || primaryLogs.length > 0 || partALogs.length > 0;
     const isActiveBatchThalibah = Boolean(activeBatchReg);
     const hasTimeSlot = Boolean(progress?.time_slot_main);
-    const needsTimeSlot = !isActiveBatchThalibah && !hasTimeSlot;
+    const needsTimeSlot = !isActiveBatchThalibah && !hasTimeSlot && !hasOngoingProgress;
 
     // Check if user is a Mu'allimah
     const isMuallimah = (user.roles || []).includes('muallimah') || user.role === 'muallimah';
@@ -422,8 +423,18 @@ export async function POST(request: NextRequest) {
 
     const isActiveBatchThalibah = Boolean(activeBatchReg);
 
-    // Non-batch participants MUST register / set their simak time slot before logging presensi
-    if (!isActiveBatchThalibah && !progress.time_slot_main) {
+    const existingLogsRow = await queryOne(
+      `SELECT COUNT(*)::int AS cnt FROM murojaah_40x_logs WHERE progress_id = $1`,
+      [progress.id]
+    );
+    const hasOngoingProgress =
+      Number(progress.total_completed || 0) > 0 ||
+      Number(existingLogsRow?.cnt || 0) > 0;
+
+    // Non-batch participants starting a fresh cycle MUST register / set their simak time slot first.
+    // Participants with ongoing progress (e.g. started while their batch was ongoing before it closed)
+    // remain allowed to complete rounds up to 40/40 without being blocked or reset.
+    if (!isActiveBatchThalibah && !progress.time_slot_main && !hasOngoingProgress) {
       return NextResponse.json({
         success: false,
         error: "Afwan Ukhti, silakan daftar / atur jam luang simak terlebih dahulu sebelum mengisi presensi Muroja'ah 40x.",

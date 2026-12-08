@@ -377,7 +377,7 @@ export default function DashboardSidebar({ isOpen = false, onClose }: UniversalS
       });
       baseItems.push({
         href: '/alumni',
-        label: 'Ruang Alumni',
+        label: 'Testimoni & Alumni',
         icon: <Users className="h-5 w-5" />,
       });
 
@@ -455,7 +455,7 @@ export default function DashboardSidebar({ isOpen = false, onClose }: UniversalS
       }
       baseItems.push({
         href: '/alumni',
-        label: 'Ruang Alumni',
+        label: 'Testimoni & Alumni',
         icon: <Users className="h-5 w-5" />,
       });
       baseItems.push({
