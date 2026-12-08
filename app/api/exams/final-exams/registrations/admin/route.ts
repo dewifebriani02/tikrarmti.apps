@@ -47,23 +47,30 @@ export async function GET(request: Request) {
   if (userIds.length > 0) {
     const { data: cbtAttempts } = await supabaseAdmin
       .from('exam_attempts')
-      .select('user_id, score, status, submitted_at, created_at')
+      .select('id, user_id, score, status, submitted_at, created_at')
       .in('user_id', userIds)
       .eq('exam_type', 'final-exam')
       .eq('status', 'submitted')
       .order('submitted_at', { ascending: false });
 
     if (cbtAttempts && cbtAttempts.length > 0) {
-      const latestScoreByUser = new Map<string, number>();
+      const latestAttemptByUser = new Map<string, { id: string; score: number | null }>();
       for (const att of cbtAttempts) {
-        if (att.user_id && att.score !== null && att.score !== undefined && !latestScoreByUser.has(att.user_id)) {
-          latestScoreByUser.set(att.user_id, att.score);
+        if (att.user_id && !latestAttemptByUser.has(att.user_id)) {
+          latestAttemptByUser.set(att.user_id, {
+            id: att.id,
+            score: att.score !== null && att.score !== undefined ? att.score : null,
+          });
         }
       }
 
       for (const reg of registrations) {
-        if ((reg.score_tulisan === null || reg.score_tulisan === undefined) && latestScoreByUser.has(reg.user_id)) {
-          reg.score_tulisan = latestScoreByUser.get(reg.user_id);
+        const latest = latestAttemptByUser.get(reg.user_id);
+        if (latest) {
+          reg.latest_cbt_attempt_id = latest.id;
+          if ((reg.score_tulisan === null || reg.score_tulisan === undefined) && latest.score !== null) {
+            reg.score_tulisan = latest.score;
+          }
         }
       }
     }

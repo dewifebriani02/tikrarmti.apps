@@ -4,9 +4,10 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { GraduationCap, Calendar, Users, FileText, ArrowLeft, Shield, Settings, PlayCircle } from 'lucide-react';
+import { GraduationCap, Calendar, Users, FileText, ArrowLeft, Shield, Settings, PlayCircle, ClipboardCheck } from 'lucide-react';
 import { FinalExamSchedules } from '@/components/admin/FinalExamSchedules';
 import { FinalExamParticipants } from '@/components/admin/FinalExamParticipants';
+import { AdminExamResultsTab } from '@/components/admin/AdminExamResultsTab';
 import { AdminExamQuestions } from '@/components/AdminExamQuestions';
 import { AdminExamImport } from '@/components/AdminExamImport';
 import { AdminAddQuestion } from '@/components/AdminAddQuestion';
@@ -94,6 +95,13 @@ function AdminExamsContent() {
               Peserta & Penilaian
             </TabsTrigger>
             <TabsTrigger 
+              value="results" 
+              className="rounded-xl px-6 py-2.5 text-sm font-semibold text-gray-500 hover:text-green-800 hover:bg-gray-50/50 data-[state=active]:bg-green-900 data-[state=active]:text-white data-[state=active]:shadow-sm transition-all duration-300"
+            >
+              <ClipboardCheck className="w-4 h-4 mr-2" />
+              Hasil Ujian Thalibah
+            </TabsTrigger>
+            <TabsTrigger 
               value="questions" 
               className="rounded-xl px-6 py-2.5 text-sm font-semibold text-gray-500 hover:text-green-800 hover:bg-gray-50/50 data-[state=active]:bg-green-900 data-[state=active]:text-white data-[state=active]:shadow-sm transition-all duration-300"
             >
@@ -122,6 +130,10 @@ function AdminExamsContent() {
 
           <TabsContent value="participants" className="animate-fadeInUp">
             <FinalExamParticipants />
+          </TabsContent>
+
+          <TabsContent value="results" className="animate-fadeInUp">
+            <AdminExamResultsTab />
           </TabsContent>
 
           <TabsContent value="questions">

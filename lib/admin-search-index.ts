@@ -34,6 +34,7 @@ export const ADMIN_SEARCH_ITEMS: AdminSearchItem[] = [
   // Ujian
   { label: 'Jadwal Ujian Akhir', href: '/admin/exams?tab=schedules', group: 'Ujian', keywords: ['jadwal ujian', 'ujian akhir', 'jadwal ujian akhir', 'lisan'] },
   { label: 'Peserta & Penilaian Ujian (Nilai Ujian)', href: '/admin/exams?tab=participants', group: 'Ujian', description: 'Lihat nilai ujian tulisan & lisan peserta', keywords: ['nilai ujian', 'hasil ujian', 'skor', 'nilai tulisan', 'nilai lisan', 'penilaian', 'peserta ujian', 'score'] },
+  { label: 'Hasil Ujian Thalibah (Detail & Jawaban CBT)', href: '/admin/exams?tab=results', group: 'Ujian', description: 'Lihat hasil ujian tulisan & seleksi thalibah beserta rincian jawaban benar/salah', keywords: ['hasil ujian', 'hasil ujian thalibah', 'hasil ujian tholibah', 'detail ujian', 'jawaban ujian', 'jawaban salah', 'review ujian', 'nilai ujian', 'cbt', 'ujian tulisan', 'ujian seleksi'] },
   { label: 'Bank Soal MCQ', href: '/admin/exams?tab=questions', group: 'Ujian', keywords: ['bank soal', 'soal', 'pilihan ganda', 'mcq', 'import soal', 'flag soal', 'kunci jawaban'] },
   { label: 'Simulasi Ujian (Sandbox)', href: '/admin/exams?tab=simulation', group: 'Ujian', keywords: ['simulasi ujian', 'sandbox', 'coba ujian'] },
   { label: 'Pengaturan Ujian', href: '/admin/exams?tab=configurations', group: 'Ujian', description: 'Timer, kuota Paket A/B, passing score', keywords: ['pengaturan ujian', 'timer', 'durasi', 'kuota soal', 'paket a', 'paket b', 'passing score', 'konfigurasi ujian'] },

@@ -7,11 +7,12 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Filter, CheckCircle2, Clock, User, Award, MessageSquare, Save, Loader2, ChevronRight, PenTool } from 'lucide-react';
+import { Search, Filter, CheckCircle2, Clock, User, Award, MessageSquare, Save, Loader2, ChevronRight, PenTool, Eye } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { formatMuallimahName } from '@/lib/roles';
 import { FinalExamBulkTulisanTable } from '@/components/admin/FinalExamBulkTulisanTable';
+import { AdminExamAttemptDetailModal } from '@/components/admin/AdminExamAttemptDetailModal';
 
 interface Registration {
   id: string;
@@ -21,6 +22,7 @@ interface Registration {
   score_lisan: number | null;
   score_tulisan: number | null;
   feedback: string | null;
+  latest_cbt_attempt_id?: string | null;
   user: { full_name: string; whatsapp: string };
   schedule: {
     batch_id?: string;
@@ -42,6 +44,7 @@ export function FinalExamParticipants() {
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedReg, setSelectedReg] = useState<Registration | null>(null);
+  const [viewingAttemptId, setViewingAttemptId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'table'>('list');
 
@@ -249,6 +252,19 @@ export function FinalExamParticipants() {
                           Tulisan: {reg.score_tulisan}
                         </span>
                       )}
+                      {reg.latest_cbt_attempt_id && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setViewingAttemptId(reg.latest_cbt_attempt_id || null);
+                          }}
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-200 transition-colors"
+                        >
+                          <Eye className="w-3 h-3" />
+                          Detail CBT
+                        </button>
+                      )}
                       {reg.schedule.examiner?.full_name && (
                         <span className="text-[9px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100">
                           Penguji: {formatExaminerName(reg.schedule.examiner.full_name)}
@@ -286,6 +302,18 @@ export function FinalExamParticipants() {
               )}
             </div>
             <CardContent className="p-6 space-y-6">
+              {selectedReg.latest_cbt_attempt_id && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setViewingAttemptId(selectedReg.latest_cbt_attempt_id || null)}
+                  className="w-full rounded-xl border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-900 font-bold h-11"
+                >
+                  <Eye className="w-4 h-4 mr-2 text-emerald-700" />
+                  Lihat Hasil &amp; Jawaban CBT
+                </Button>
+              )}
+
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label className="text-xs font-black uppercase tracking-widest text-gray-500 flex items-center gap-2">
@@ -401,6 +429,12 @@ export function FinalExamParticipants() {
           </div>
         )}
       </div>
+
+      {/* CBT Attempt Detail Modal */}
+      <AdminExamAttemptDetailModal
+        attemptId={viewingAttemptId}
+        onClose={() => setViewingAttemptId(null)}
+      />
     </div>
   );
 }
