@@ -357,298 +357,233 @@ export function Murojaah40xTab({ isAlumni = true }: Murojaah40xTabProps) {
   currentLogs.forEach(l => logsMap.set(l.round_number, l));
 
   return (
-    <div className="space-y-6 animate-fadeIn">
-      {/* 1. HERO CHALLENGE & BADGE CARD */}
-      <Card className="border-none shadow-sm rounded-2xl overflow-hidden bg-gradient-to-br from-green-900 to-green-800 text-white relative">
-        <CardContent className="p-5 sm:p-6 space-y-5">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="bg-white/10 backdrop-blur-md border border-white/20 text-green-200 text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-                  Program Muraja'ah MTI
-                </span>
-                <span className="bg-amber-400/20 border border-amber-300/30 text-amber-200 text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
-                  <Flame className="w-3 h-3 text-amber-400" /> Bebas &gt;1 Putaran/Hari
-                </span>
-                {progress?.is_free_extension && (
-                  <span className="bg-emerald-400/20 border border-emerald-300/40 text-emerald-200 text-[10px] font-extrabold px-3 py-1 rounded-full uppercase tracking-wider">
-                    🏆 Free Extension Warrior
-                  </span>
-                )}
-                {progress?.time_slot_main_label && (
-                  <span className="bg-white/10 border border-white/20 text-emerald-100 text-[10px] font-bold px-3 py-1 rounded-full flex items-center gap-1">
-                    <Clock className="w-3 h-3" /> {progress.time_slot_main_label}
-                  </span>
-                )}
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                Muraja'ah 40x 1/2 Juz {activeSegment === 'primary' ? `(${juz_info?.code || '30A'})` : `(${juz_info?.optional_part_a_code || '30A'})`}
+    <div className="space-y-4 animate-fadeIn">
+      {/* 1. MINIMALIST HEADER & PROGRESS SUMMARY */}
+      <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-4 sm:p-5 space-y-3.5">
+        {/* Top Row: Title + Juz Pill + Ganti Porsi */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-base sm:text-lg font-bold tracking-tight text-gray-900">
+                Muraja'ah 40x
               </h2>
-              <p className="text-green-100/90 text-sm max-w-xl leading-relaxed">
-                Kunci hafalan mutqin adalah pengulangan. Selesaikan target 40 kali putaran muraja'ah untuk mengokohkan hafalan dan membuka syarat kelulusan naik juz.
-              </p>
-            </div>
-
-            {/* Warrior Badge Box & Enrollment Trigger */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <div className={`p-4 sm:p-5 rounded-2xl border flex items-center gap-4 transition-all ${
-                warrior?.has_badge 
-                  ? 'bg-amber-400/20 border-amber-300/50 shadow-inner' 
-                  : 'bg-white/10 backdrop-blur-md border-white/20'
-              }`}>
-                <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-2xl shadow-sm ${
-                  warrior?.has_badge ? 'bg-amber-400 text-amber-950' : 'bg-white/20 border border-white/30 text-white'
-                }`}>
-                  {warrior?.has_badge ? '🏆' : '🛡️'}
-                </div>
-                <div className="space-y-0.5">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-green-200">Tantangan 20 Hari</p>
-                  <h4 className="text-base font-extrabold text-white">
-                    {warrior?.has_badge ? 'Murojaah Warrior' : 'Badge Murojaah Warrior'}
-                  </h4>
-                  <p className="text-xs text-green-100/90">
-                    {warrior?.has_badge ? (
-                      <span className="text-amber-300 font-semibold flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-amber-300" /> Telah Diraih! Barakallahu fiik.
-                      </span>
-                    ) : warrior?.is_expired ? (
-                      <span className="text-amber-200 font-bold">20 Hari Warrior Terlampaui</span>
-                    ) : (
-                      <span>
-                        Hari ke-{warrior?.days_elapsed || 1} • <span className="text-amber-300 font-bold">Sisa {warrior?.days_remaining || 0} hari lagi</span>
-                      </span>
-                    )}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Progress Bar & Counter */}
-          <div className="bg-black/20 backdrop-blur-sm rounded-2xl p-4 sm:p-5 border border-white/10 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-2">
-              <span className="font-semibold text-green-200">
-                Progres {activeSegment === 'primary' ? 'Juz Utama' : 'Bagian A (Opsional)'}:
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/70 text-xs font-bold">
+                1/2 Juz {activeSegment === 'primary' ? (juz_info?.code || '30A') : (juz_info?.optional_part_a_code || '30A')}
               </span>
-              <span className="text-sm font-black text-amber-300">
-                {currentCompletedCount} / 40 Putaran Selesai ({percentage}%)
-              </span>
-            </div>
-            <div className="w-full bg-white/20 rounded-full h-3 overflow-hidden p-0.5">
-              <div 
-                className="bg-gradient-to-r from-amber-400 to-amber-300 h-full rounded-full transition-all duration-500 shadow-sm"
-                style={{ width: `${percentage}%` }}
-              />
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-green-100/80 pt-1">
-              <span className="flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-amber-300" />
-                {isSegmentCompleted ? 'Alhamdulillah, target 40 putaran telah tuntas!' : `Sisa ${40 - currentCompletedCount} putaran lagi`}
-              </span>
-
-              {/* Quick Actions in Hero */}
-              <div className="flex items-center gap-2">
-
-                <button
-                  type="button"
-                  onClick={() => setIsEnrollModalOpen(true)}
-                  className="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold text-[10px] flex items-center gap-1 transition-all shadow-xs"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                  <span>Ganti / Tambah Porsi</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 2. REMINDER SORE & HUTANG PUTARAN CARD */}
-      {!isSegmentCompleted && (
-        <Card className={`rounded-2xl border shadow-xs overflow-hidden transition-all ${activeDebt.totalDebt > 0 ? "bg-gradient-to-r from-amber-500/10 via-amber-50/50 to-emerald-50/30 border-amber-200/90" : "bg-emerald-50/40 border-emerald-200/80"}`}>
-
-          <CardContent className="p-4 sm:p-5">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5">
-                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-xs ${activeDebt.totalDebt > 0 ? "bg-gradient-to-br from-amber-500 to-amber-600 text-white" : "bg-emerald-800 text-white"}`}>
-                  {activeDebt.totalDebt > 0 ? (
-                    <Clock className="w-5 h-5 animate-pulse" />
-                  ) : (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-200" />
-                  )}
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider ${activeDebt.totalDebt > 0 ? "bg-amber-100 text-amber-900 border border-amber-200" : "bg-emerald-100 text-emerald-900 border border-emerald-200"}`}>
-                      {activeDebt.totalDebt > 0 ? 'Pengingat Sore: Target 2 Putaran/Hari' : 'Target Harian Tuntas'}
-                    </span>
-                    <span className="text-[11px] font-bold text-gray-600">
-                      Porsi Hari ke-{Math.min(20, Math.ceil(nextRoundNumber / 2))} &bull; Hari Kalender ke-{activeDebt.daysElapsed} dari 20 Hari
-                    </span>
-                  </div>
-
-                  <h3 className="text-sm sm:text-base font-extrabold text-gray-900 tracking-tight">
-                    {activeDebt.todayCount >= 2 ? (
-                      <span className="text-emerald-800">Alhamdulillah! Target 2 putaran hari ini telah lunas.</span>
-                    ) : (
-                      <span>
-                        Hari ini baru tuntas <strong className="text-amber-800 font-black">{activeDebt.todayCount} dari 2 putaran</strong>.
-                      </span>
-                    )}
-                  </h3>
-
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600 pt-0.5">
-                    <span className="inline-flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                      Sisa target hari ini: <strong className="text-gray-900 font-bold">{activeDebt.todayRemaining} putaran</strong>
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-rose-500"></span>
-                      Hutang hari-hari sebelumnya: <strong className="text-gray-900 font-bold">{activeDebt.previousDebt} putaran</strong>
-                    </span>
-                    <span className="inline-flex items-center gap-1 bg-white/80 px-2 py-0.5 rounded-md border border-gray-200/80">
-                      <strong>TOTAL HUTANG PUTARAN:</strong>{' '}
-                      <span className={`font-black font-mono text-sm ${activeDebt.totalDebt > 0 ? "text-rose-700" : "text-emerald-700"}`}>
-                        {activeDebt.totalDebt} Putaran
-                      </span>
-                    </span>
-
-                  </div>
-
-                  {/* Toggle Reminder Sore WA Button */}
-                  <div className="pt-2 flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={isTogglingReminder}
-                      onClick={handleToggleReminder}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold transition-all border",
-                        (progress?.is_reminder_active ?? true)
-                          ? "bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100"
-                          : "bg-gray-100 text-gray-500 border-gray-300 hover:bg-gray-200"
-                      )}
-                      title="Klik untuk mengubah preferensi notifikasi reminder sore WhatsApp"
-                    >
-                      <Bell className={cn("w-3.5 h-3.5", (progress?.is_reminder_active ?? true) ? "text-emerald-600" : "text-gray-400")} />
-                      <span>Reminder Sore WA: <strong>{(progress?.is_reminder_active ?? true) ? "Aktif (16.30 WIB)" : "Nonaktif (Dimatikan)"}</strong></span>
-                      <span className="text-[9px] underline text-gray-500 ml-1">
-                        {(progress?.is_reminder_active ?? true) ? "Matikan" : "Nyalakan"}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action Button */}
-              <div className="flex flex-col items-stretch sm:items-end justify-center gap-1.5 shrink-0 border-t md:border-t-0 pt-3 md:pt-0 border-gray-200/60">
-                <Button
-                  size="sm"
-                  onClick={() => handleOpenLogModal(nextRoundNumber)}
-                  disabled={isSegmentCompleted}
-                  className={cn(
-                    "rounded-xl text-xs font-bold px-5 py-2.5 shadow-xs gap-1.5 transition-all",
-                    isSlotRequired
-                      ? "bg-amber-600 hover:bg-amber-700 text-white"
-                      : "bg-emerald-800 hover:bg-emerald-900 text-white"
-                  )}
-                >
-                  {isSlotRequired ? (
-                    <>
-                      <Clock className="w-4 h-4" />
-                      <span>Atur Jam Luang Simak</span>
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="w-4 h-4" />
-                      <span>Setor Putaran ke-{nextRoundNumber}</span>
-                    </>
-                  )}
-                </Button>
-                <span className="text-[10px] text-gray-500 italic text-center sm:text-right">
-                  Pengingat sore dikirim otomatis via WhatsApp pukul 16.30 WIB
+              {progress?.is_free_extension && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-semibold">
+                  Free Extension
                 </span>
-              </div>
+              )}
             </div>
-          </CardContent>
-        </Card>
-      )}
 
-      {/* WARRIOR 20-DAY WINDOW PASSED NOTICE (NON-BLOCKING) */}
-      {warrior?.is_expired && !isSegmentCompleted && (
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xs">
-          <div className="flex items-start gap-2.5 text-amber-950">
-            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <span className="font-extrabold text-amber-900 block">Batas Tantangan Warrior (20 Hari) Terlampaui</span>
-              <p className="text-[11px] text-amber-800 mt-0.5">
-                Ukhti tetap dapat melanjutkan ceklist putaran hingga 40/40 tuntas untuk syarat naik juz, atau memulai ulang siklus baru dari 0 bila ingin mengulang tantangan Warrior 20 hari.
-              </p>
+            {/* Subtle inline metadata: Warrior status + optional valid time slot */}
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-gray-500">
+              <span className={cn(
+                "inline-flex items-center gap-1 font-medium",
+                warrior?.has_badge
+                  ? "text-amber-700"
+                  : warrior?.is_expired
+                    ? "text-gray-500"
+                    : "text-emerald-700"
+              )}>
+                <span aria-hidden="true">{warrior?.has_badge ? '🏆' : '🛡️'}</span>
+                {warrior?.has_badge
+                  ? 'Murojaah Warrior Diraih'
+                  : warrior?.is_expired
+                    ? 'Warrior 20 hari terlampaui'
+                    : `Warrior Hari ${warrior?.days_elapsed || 1}/20 · Sisa ${warrior?.days_remaining || 0} hr`}
+              </span>
+              {progress?.time_slot_main_label && progress.time_slot_main_label.trim() !== '-' && (
+                <>
+                  <span className="text-gray-300">•</span>
+                  <span className="inline-flex items-center gap-1 text-gray-500">
+                    <Clock className="w-3 h-3 text-gray-400" />
+                    {progress.time_slot_main_label}
+                  </span>
+                </>
+              )}
             </div>
           </div>
-          <Button
-            size="sm"
-            variant="outline"
+
+          <button
+            type="button"
             onClick={() => setIsEnrollModalOpen(true)}
-            className="border-amber-300 text-amber-900 hover:bg-amber-100 rounded-xl text-xs font-bold shrink-0"
+            className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-gray-200 bg-gray-50/70 hover:bg-gray-100 text-gray-700 font-semibold text-xs transition-colors"
+            title="Ganti atau tambah porsi juz murojaah"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-gray-500" />
+            <span>Ganti Porsi</span>
+          </button>
+        </div>
+
+        {/* Slim Progress Bar */}
+        <div className="space-y-1.5">
+          <div className="flex items-baseline justify-between text-xs">
+            <span className="text-gray-500 font-medium">
+              {activeSegment === 'primary' ? 'Progres Juz Utama' : 'Bagian A (Opsional)'}
+            </span>
+            <span className="font-bold text-gray-900 tabular-nums">
+              {currentCompletedCount} / 40 putaran
+              <span className="text-emerald-700 font-semibold ml-1.5">({percentage}%)</span>
+            </span>
+          </div>
+          <div className="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
+            <div
+              className="bg-emerald-600 h-full rounded-full transition-all duration-500"
+              style={{ width: `${percentage}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Compact Daily Target, Debt, WA Reminder & Primary CTA */}
+        {!isSegmentCompleted ? (
+          <div className="pt-3 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-600">
+              <span className="inline-flex items-center gap-1.5">
+                <span className={cn(
+                  "w-1.5 h-1.5 rounded-full",
+                  activeDebt.todayCount >= 2 ? "bg-emerald-500" : "bg-amber-500"
+                )} />
+                <span>
+                  Hari ini <strong className="text-gray-900">{activeDebt.todayCount}/2</strong>
+                </span>
+              </span>
+
+              <span className="text-gray-300">·</span>
+
+              <span>
+                Hutang:{ ' ' }
+                <strong className={cn(
+                  "tabular-nums",
+                  activeDebt.totalDebt > 0 ? "text-rose-600" : "text-emerald-700"
+                )}>
+                  {activeDebt.totalDebt} putaran
+                </strong>
+              </span>
+
+              <span className="text-gray-300 hidden sm:inline">·</span>
+
+              <button
+                type="button"
+                disabled={isTogglingReminder}
+                onClick={handleToggleReminder}
+                className={cn(
+                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border transition-colors",
+                  (progress?.is_reminder_active ?? true)
+                    ? "bg-emerald-50/70 text-emerald-700 border-emerald-200/80 hover:bg-emerald-100/70"
+                    : "bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100"
+                )}
+                title="Klik untuk menyalakan/mematikan pengingat WhatsApp 16.30 WIB"
+              >
+                {(progress?.is_reminder_active ?? true) ? (
+                  <Bell className="w-3 h-3" />
+                ) : (
+                  <BellOff className="w-3 h-3" />
+                )}
+                <span>WA 16.30 {(progress?.is_reminder_active ?? true) ? 'Aktif' : 'Off'}</span>
+              </button>
+            </div>
+
+            <Button
+              size="sm"
+              onClick={() => handleOpenLogModal(nextRoundNumber)}
+              disabled={isSegmentCompleted || wajib_murojaah?.is_locked}
+              className={cn(
+                "rounded-xl text-xs font-semibold px-4 h-9 gap-1.5 shadow-none transition-colors w-full sm:w-auto shrink-0",
+                wajib_murojaah?.is_locked
+                  ? "bg-gray-200 text-gray-500 cursor-not-allowed"
+                  : isSlotRequired
+                    ? "bg-amber-600 hover:bg-amber-700 text-white"
+                    : "bg-emerald-700 hover:bg-emerald-800 text-white"
+              )}
+            >
+              {wajib_murojaah?.is_locked ? (
+                <>
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Terkunci</span>
+                </>
+              ) : isSlotRequired ? (
+                <>
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>Atur Jam Luang Simak</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Setor Putaran ke-{nextRoundNumber}</span>
+                </>
+              )}
+            </Button>
+          </div>
+        ) : (
+          <div className="pt-2.5 border-t border-gray-100 flex items-center gap-2 text-xs font-medium text-emerald-700">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>Alhamdulillah, target 40 putaran telah tuntas!</span>
+          </div>
+        )}
+      </div>
+
+      {/* WARRIOR 20-DAY WINDOW PASSED NOTICE (COMPACT, NON-BLOCKING) */}
+      {warrior?.is_expired && !isSegmentCompleted && (
+        <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-amber-900">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span>Batas 20 hari Warrior terlampaui. Ukhti tetap bisa lanjut hingga 40/40.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsEnrollModalOpen(true)}
+            className="text-xs font-semibold text-amber-800 hover:text-amber-950 underline underline-offset-2 self-start sm:self-auto shrink-0"
           >
             Mulai Siklus Baru
-          </Button>
+          </button>
         </div>
       )}
 
       {/* TIME SLOT REQUIRED WARNING BANNER (NON-BATCH) */}
       {isSlotRequired && !isSegmentCompleted && (
-        <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-sm animate-fadeIn">
-          <div className="flex items-start gap-3 text-amber-950">
-            <div className="w-10 h-10 rounded-xl bg-amber-200/70 border border-amber-300 flex items-center justify-center shrink-0 mt-0.5">
-              <Clock className="w-5 h-5 text-amber-900" />
-            </div>
+        <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-start gap-2.5 text-amber-950">
+            <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-black text-amber-950 text-sm">Daftar / Atur Jam Luang Simak</span>
-                <span className="bg-amber-200 text-amber-900 font-extrabold text-[10px] px-2 py-0.5 rounded-full">
-                  Non-Batch Tikrar
-                </span>
-              </div>
-              <p className="text-[11px] text-amber-800 mt-1 leading-relaxed">
-                Afwan Ukhti, untuk peserta non-batch / alumni yang belum mengatur jam luang simak, silakan tentukan jam luang setoran (7 slot WIB) terlebih dahulu sebelum mengisi presensi Muroja'ah 40x.
+              <span className="font-bold text-amber-950">Atur Jam Luang Simak</span>
+              <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                Tentukan jam luang setoran (7 slot WIB) terlebih dahulu sebelum mengisi presensi Muroja'ah 40x.
               </p>
             </div>
           </div>
           <Button
             size="sm"
             onClick={() => setIsEnrollModalOpen(true)}
-            className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shrink-0 shadow-xs"
+            className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-semibold shrink-0 shadow-none h-8"
           >
-            Atur Jam Luang Simak &rarr;
+            Atur Jam Luang &rarr;
           </Button>
         </div>
       )}
 
       {/* WAJIB MUROJAAH LOCKED WARNING BANNER */}
       {wajib_murojaah?.is_locked && (
-        <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-sm animate-fadeIn">
-          <div className="flex items-start gap-3 text-amber-950">
-            <div className="w-10 h-10 rounded-xl bg-amber-200/70 border border-amber-300 flex items-center justify-center shrink-0 mt-0.5">
-              <Lock className="w-5 h-5 text-amber-900" />
-            </div>
+        <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-start gap-2.5 text-amber-950">
+            <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-black text-amber-950 text-sm">Murojaah 40x Terkunci Sementara</span>
-                <span className="bg-amber-200 text-amber-900 font-extrabold text-[10px] px-2 py-0.5 rounded-full">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-amber-950">Murojaah 40x Terkunci Sementara</span>
+                <span className="bg-amber-200/80 text-amber-900 font-bold text-[10px] px-2 py-0.5 rounded-full">
                   {wajib_murojaah.wajib_completed}/{wajib_murojaah.wajib_total} Wajib Tuntas
                 </span>
               </div>
-              <p className="text-[11px] text-amber-800 mt-1 leading-relaxed">
-                Afwan Ukhti, sesuai kurikulum MTI, peserta angkatan berjalan wajib menuntaskan <strong>Murojaah Wajib Pekan 11 (M1 s.d. M7)</strong> di Jurnal Harian terlebih dahulu sebelum membuka porsi Murojaah 40x pasca-kelulusan.
+              <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                Tuntaskan <strong>Murojaah Wajib Pekan 11 (M1 s.d. M7)</strong> di Jurnal Harian terlebih dahulu sebelum membuka porsi Murojaah 40x.
               </p>
             </div>
           </div>
           <Button
             size="sm"
             asChild
-            className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shrink-0 shadow-xs"
+            className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-semibold shrink-0 shadow-none h-8"
           >
             <a href="/jurnal-harian">Isi Murojaah Wajib &rarr;</a>
           </Button>
@@ -656,19 +591,19 @@ export function Murojaah40xTab({ isAlumni = true }: Murojaah40xTabProps) {
       )}
 
       {/* 2. MAIN 3-TABS NAVIGATION: Tracker vs Komunitas Simak vs Panduan */}
-      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 p-1.5 bg-gray-100 rounded-2xl border border-gray-200/80">
+      <div className="grid grid-cols-3 gap-1 p-1 bg-gray-100/90 rounded-xl border border-gray-200/70">
         <button
           type="button"
           onClick={() => setActiveMainTab('tracker')}
-          className={`py-2.5 sm:py-3 px-3 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 sm:gap-2 ${
+          className={`py-2 px-2 sm:px-3 rounded-lg font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 ${
             activeMainTab === 'tracker'
-              ? 'bg-white text-emerald-900 shadow-sm border border-gray-200/80'
+              ? 'bg-white text-emerald-900 shadow-sm'
               : 'text-gray-500 hover:text-gray-900'
           }`}
         >
-          <BookOpen className="w-4 h-4 text-emerald-700" />
-          <span>Presensi 40x</span>
-          <span className="hidden sm:inline-block px-2 py-0.2 bg-emerald-100 text-emerald-800 text-[10px] rounded-full font-black">
+          <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-700 shrink-0" />
+          <span className="truncate">Presensi</span>
+          <span className="hidden sm:inline-block px-1.5 py-0.5 bg-emerald-50 text-emerald-800 text-[10px] rounded-full font-bold">
             {currentCompletedCount}/40
           </span>
         </button>
@@ -676,30 +611,30 @@ export function Murojaah40xTab({ isAlumni = true }: Murojaah40xTabProps) {
         <button
           type="button"
           onClick={() => setActiveMainTab('komunitas')}
-          className={`py-2.5 sm:py-3 px-3 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 sm:gap-2 ${
+          className={`py-2 px-2 sm:px-3 rounded-lg font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 ${
             activeMainTab === 'komunitas'
-              ? 'bg-white text-emerald-900 shadow-sm border border-gray-200/80'
+              ? 'bg-white text-emerald-900 shadow-sm'
               : 'text-gray-500 hover:text-gray-900'
           }`}
         >
-          <Users className="w-4 h-4 text-emerald-700" />
-          <span>Komunitas Simak</span>
-          <span className="px-1.5 py-0.5 bg-indigo-100 text-indigo-800 text-[9px] rounded-full font-bold">
-            7 Slot WIB
+          <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-700 shrink-0" />
+          <span className="truncate">Komunitas</span>
+          <span className="hidden sm:inline-block px-1.5 py-0.5 bg-indigo-50 text-indigo-700 text-[9px] rounded-full font-semibold">
+            7 Slot
           </span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveMainTab('panduan')}
-          className={`py-2.5 sm:py-3 px-3 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 sm:gap-2 ${
+          className={`py-2 px-2 sm:px-3 rounded-lg font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 ${
             activeMainTab === 'panduan'
-              ? 'bg-white text-emerald-900 shadow-sm border border-gray-200/80'
+              ? 'bg-white text-emerald-900 shadow-sm'
               : 'text-gray-500 hover:text-gray-900'
           }`}
         >
-          <Info className="w-4 h-4 text-emerald-700" />
-          <span>Ketentuan &amp; SOP</span>
+          <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-700 shrink-0" />
+          <span className="truncate">Panduan</span>
         </button>
       </div>
 
