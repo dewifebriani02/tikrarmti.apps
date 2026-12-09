@@ -20,6 +20,7 @@ import {
   Search,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { usePersona } from '@/hooks/usePersona';
 import { LogoutConfirmModal } from '@/components/LogoutConfirmModal';
 import { PersonaSwitcher } from '@/components/PersonaSwitcher';
 import { getPersonaLabel } from '@/lib/roles';
@@ -43,6 +44,7 @@ export default function GlobalAuthenticatedHeader({
 
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const { isAdminPersona } = usePersona();
   const isAdminAccount =
     (user?.roles || []).some((r: string) => r === 'admin' || r === 'super_admin') ||
     ['admin', 'super_admin'].includes((user as any)?.primaryRole || '') ||
@@ -304,7 +306,7 @@ export default function GlobalAuthenticatedHeader({
       <div className="px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16 lg:h-20">
           {/* Left Section - Hamburger Menu & Page Title */}
-          <div className="flex items-center space-x-3 md:space-x-4 flex-1">
+          <div className="flex items-center space-x-2 md:space-x-4 flex-1 min-w-0">
             {/* Hamburger Menu - Only if showSidebarToggle is true */}
             {showSidebarToggle && (
               <div className="lg:hidden">
@@ -343,19 +345,19 @@ export default function GlobalAuthenticatedHeader({
           <div className="hidden md:flex items-center flex-1"></div>
 
           {/* Right Section - Actions & Profile */}
-          <div className="flex items-center space-x-2 md:space-x-3">
+          <div className="flex items-center space-x-1.5 sm:space-x-2 md:space-x-3 shrink-0">
 
 
-            {/* Admin feature search (Ctrl/Cmd + K) */}
-            {isMounted && isAdminAccount && (
+            {/* Admin feature search (Ctrl/Cmd + K) - hanya tampil di Mode Peran Admin */}
+            {isMounted && isAdminAccount && isAdminPersona && (
               <>
                 <button
                   type="button"
                   onClick={() => window.dispatchEvent(new CustomEvent('open-admin-search'))}
-                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-gray-700 bg-white hover:bg-gray-50 border border-gray-300/80 rounded-lg transition-colors shadow-2xs cursor-pointer"
+                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-gray-700 bg-white hover:bg-gray-50 border border-gray-300/80 rounded-lg transition-colors shadow-sm cursor-pointer whitespace-nowrap shrink-0"
                   title="Cari fitur admin (Ctrl/Cmd + K)"
                 >
-                  <Search className="w-4 h-4 text-gray-600 shrink-0" />
+                  <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-600 shrink-0" />
                   <span>Cari Fitur</span>
                 </button>
                 <AdminFeatureSearch />
@@ -379,7 +381,7 @@ export default function GlobalAuthenticatedHeader({
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent('open-faq-modal'))}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300/80 rounded-lg transition-colors shadow-2xs cursor-pointer"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300/80 rounded-lg transition-colors shadow-sm cursor-pointer whitespace-nowrap shrink-0"
                 title="Pusat Bantuan & FAQ"
               >
                 <HelpCircle className="w-4 h-4 text-emerald-700 shrink-0" />
