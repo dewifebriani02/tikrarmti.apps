@@ -15,6 +15,37 @@ import { ApiResponses } from '@/lib/api-responses';
 import { authSchemas } from '@/lib/schemas';
 import crypto from 'crypto';
 
+// Misspelled provider domains seen in registrations -> the intended domain
+const EMAIL_DOMAIN_TYPOS: Record<string, string> = {
+  'gimail.com': 'gmail.com',
+  'gmial.com': 'gmail.com',
+  'gamil.com': 'gmail.com',
+  'gmai.com': 'gmail.com',
+  'gmal.com': 'gmail.com',
+  'gmaill.com': 'gmail.com',
+  'gmail.co': 'gmail.com',
+  'gmail.con': 'gmail.com',
+  'gmail.cm': 'gmail.com',
+  'gmail.om': 'gmail.com',
+  'gnail.com': 'gmail.com',
+  'gmail.coom': 'gmail.com',
+  'yahoo.co': 'yahoo.com',
+  'yaho.com': 'yahoo.com',
+  'yahooo.com': 'yahoo.com',
+  'yahoo.con': 'yahoo.com',
+  'hotmail.co': 'hotmail.com',
+  'hotmai.com': 'hotmail.com',
+  'hotmail.con': 'hotmail.com',
+};
+
+/** "aleeyanissa1@gimail.com" -> "al*********@gimail.com" (domain kept so typos are visible) */
+function maskEmail(email: string): string {
+  const [local, domain] = email.split('@');
+  if (!domain) return '***';
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}${'*'.repeat(Math.max(3, local.length - visible.length))}@${domain}`;
+}
+
 export async function POST(request: NextRequest) {
   const ip = getClientIP(request);
   let body: any;
@@ -92,6 +123,18 @@ export async function POST(request: NextRequest) {
     const cleanTelegram = body.telegram ? sanitizePhone(body.telegram, body.negara) : null;
     const cleanZonaWaktu = sanitizeGeneric(body.zona_waktu, 20);
 
+    // 5b. Reject common misspellings of big email providers (aleeya@gimail.com could never log in
+    // with Google/her real address, while her phone number got locked to the broken account)
+    const emailDomain = cleanEmail.split('@')[1]?.toLowerCase() || '';
+    const suggestedDomain = EMAIL_DOMAIN_TYPOS[emailDomain];
+    if (suggestedDomain) {
+      return ApiResponses.customValidationError([{
+        field: 'email',
+        message: `Domain email "${emailDomain}" sepertinya salah ketik. Maksudnya ${cleanEmail.split('@')[0]}@${suggestedDomain}?`,
+        code: 'INVALID'
+      }]);
+    }
+
     // 6. Check if email already exists in PostgreSQL
     const existingEmail = await queryOne(
       'SELECT id, email, full_name, is_active FROM users WHERE LOWER(email) = LOWER($1)',
@@ -104,14 +147,15 @@ export async function POST(request: NextRequest) {
 
     // 7. Check if WhatsApp already exists
     const existingPhone = await queryOne(
-      'SELECT id, full_name FROM users WHERE whatsapp = $1',
+      'SELECT id, full_name, email FROM users WHERE whatsapp = $1',
       [cleanWhatsApp]
     );
 
     if (existingPhone) {
+      const hint = existingPhone.email ? ` dengan email ${maskEmail(String(existingPhone.email))}` : '';
       return ApiResponses.customValidationError([{
         field: 'whatsapp',
-        message: 'Nomor WhatsApp ini sudah terdaftar. Silakan gunakan nomor lain atau hubungi admin.',
+        message: `Nomor WhatsApp ini sudah terdaftar${hint}. Silakan login dengan email tersebut (gunakan "Lupa Password" bila perlu) atau hubungi admin.`,
         code: 'CONFLICT'
       }]);
     }
