@@ -52,6 +52,23 @@ function RekamSuaraContent() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
+  // Name of the in-app browser (WhatsApp/Instagram/...) the page was opened in, if any.
+  // Their WebViews often refuse the microphone even when the phone setting allows it.
+  const [inAppBrowser, setInAppBrowser] = useState<string | null>(null);
+
+  useEffect(() => {
+    const ua = navigator.userAgent || '';
+    const known: [RegExp, string][] = [
+      [/WhatsApp/i, 'WhatsApp'],
+      [/Instagram/i, 'Instagram'],
+      [/FBAN|FBAV|FB_IAB/i, 'Facebook'],
+      [/Line\//i, 'LINE'],
+      [/Telegram/i, 'Telegram'],
+      [/TikTok|musical_ly|BytedanceWebview/i, 'TikTok'],
+    ];
+    const match = known.find(([re]) => re.test(ua));
+    setInAppBrowser(match ? match[1] : null);
+  }, []);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -247,10 +264,19 @@ function RekamSuaraContent() {
         return;
       }
 
-      // Get stream
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: selectedDeviceId ? { deviceId: { ideal: selectedDeviceId } } : true
-      });
+      // Get stream. A remembered/selected device can be gone or busy on some phones
+      // (OverconstrainedError / NotReadableError / AbortError) even though the mic permission
+      // is granted, so fall back once to the browser's default microphone.
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: selectedDeviceId ? { deviceId: { ideal: selectedDeviceId } } : true
+        });
+      } catch (firstErr) {
+        const retryable = ['OverconstrainedError', 'NotReadableError', 'AbortError', 'TrackStartError', 'ConstraintNotSatisfiedError'];
+        if (!selectedDeviceId || !retryable.includes((firstErr as DOMException)?.name)) throw firstErr;
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
 
       streamRef.current = stream;
 
@@ -269,9 +295,17 @@ function RekamSuaraContent() {
         supportedMimeType = candidates.find(type => MediaRecorder.isTypeSupported(type)) || '';
       }
 
-      const mediaRecorder = supportedMimeType
-        ? new MediaRecorder(stream, { mimeType: supportedMimeType })
-        : new MediaRecorder(stream);
+      let mediaRecorder: MediaRecorder;
+      try {
+        mediaRecorder = supportedMimeType
+          ? new MediaRecorder(stream, { mimeType: supportedMimeType })
+          : new MediaRecorder(stream);
+      } catch (recErr) {
+        // Some Android WebViews report a type as supported and then reject it
+        console.warn('[RECORDER] mimeType rejected, retrying with browser default:', recErr);
+        supportedMimeType = '';
+        mediaRecorder = new MediaRecorder(stream);
+      }
 
       mediaRecorderRef.current = mediaRecorder;
       chunksRef.current = [];
@@ -311,19 +345,28 @@ function RekamSuaraContent() {
         updateAudioURL(URL.createObjectURL(blob));
       };
 
-      mediaRecorder.start();
+      // Timeslice: deliver data every second so a recording is never lost when a browser
+      // only flushes on stop and that final flush fails (seen on some Android WebViews)
+      mediaRecorder.start(1000);
       setIsRecording(true);
 
     } catch (err: any) {
       console.error('Error starting recording:', err);
+      const errName = err?.name || 'Error';
 
-      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError' || errName === 'SecurityError') {
         setPermissionDenied(true);
-        setError('Akses mikrofon ditolak oleh browser. Ukhti bisa memberikan izin mikrofon di pengaturan browser ATAU menggunakan opsi "Pilih File Rekaman" di bawah.');
-      } else if (err.name === 'NotFoundError') {
-        setError('Mikrofon tidak ditemukan. Silakan unggah file rekaman dari perangkat Ukhti.');
+        setError(
+          inAppBrowser
+            ? `Browser di dalam aplikasi ${inAppBrowser} tidak mengizinkan mikrofon, walaupun izin mikrofon di pengaturan HP sudah aktif. Salin link halaman ini lalu buka di Chrome/Safari, ATAU gunakan opsi "Pilih File Rekaman" di bawah. (${errName})`
+            : `Akses mikrofon ditolak oleh browser. Izinkan mikrofon untuk situs markaztikrar.id di pengaturan browser (ikon gembok di samping alamat situs), muat ulang halaman, ATAU gunakan opsi "Pilih File Rekaman" di bawah. (${errName})`
+        );
+      } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+        setError(`Mikrofon tidak ditemukan. Silakan unggah file rekaman dari perangkat Ukhti. (${errName})`);
+      } else if (errName === 'NotReadableError' || errName === 'TrackStartError' || errName === 'AbortError') {
+        setError(`Mikrofon sedang dipakai aplikasi lain (mis. telepon/WhatsApp/perekam suara). Tutup aplikasi tersebut lalu coba lagi, ATAU gunakan opsi "Pilih File Rekaman" di bawah. (${errName})`);
       } else {
-        setError('Kendala akses mikrofon: ' + (err?.message || 'Tidak didukung') + '. Silakan gunakan opsi "Pilih File Rekaman" di bawah.');
+        setError(`Kendala akses mikrofon: ${err?.message || 'Tidak didukung'} (${errName}). Silakan gunakan opsi "Pilih File Rekaman" di bawah.`);
       }
 
       if (streamRef.current) {
@@ -867,6 +910,19 @@ function RekamSuaraContent() {
           {/* Recording & Upload Controls */}
           {!existingSubmission && !uploadSuccess && hasRegistration === true && (
             <div className="space-y-6">
+              {inAppBrowser && !permissionDenied && (
+                <Alert className="bg-amber-50 border-amber-300">
+                  <AlertCircle className="h-4 w-4 text-amber-600" />
+                  <AlertDescription>
+                    <p className="text-xs text-amber-800 leading-relaxed">
+                      Halaman ini dibuka dari aplikasi <strong>{inAppBrowser}</strong>, yang sering tidak bisa memakai mikrofon.
+                      Jika rekaman gagal, salin link lalu buka di <strong>Chrome</strong> atau <strong>Safari</strong>, atau rekam dengan
+                      perekam suara bawaan HP lalu pilih <strong>&quot;Pilih File Rekaman&quot;</strong>.
+                    </p>
+                  </AlertDescription>
+                </Alert>
+              )}
+
               {/* Microphone Selection */}
               {audioDevices.length > 0 && !isRecording && !audioBlob && (
                 <div className="w-full space-y-2">

@@ -9,13 +9,32 @@ interface SafeAudioPlayerProps {
   className?: string;
 }
 
+/**
+ * Real audio MIME type from the container's magic bytes. Older uploads were stored with a wrong
+ * extension (Chrome WebM recordings saved as ".opus" and served as audio/ogg), which makes the
+ * browser refuse to play them, so the blob is re-typed from its content before playback.
+ */
+function sniffAudioMime(bytes: Uint8Array): string | null {
+  if (bytes.length < 12) return null;
+  const ascii = (start: number, end: number) => String.fromCharCode(...Array.from(bytes.subarray(start, end)));
+  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return 'audio/webm';
+  if (ascii(0, 4) === 'OggS') return 'audio/ogg';
+  if (ascii(4, 8) === 'ftyp') return 'audio/mp4';
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WAVE') return 'audio/wav';
+  if (ascii(0, 5) === '#!AMR') return 'audio/amr';
+  if (ascii(0, 3) === 'ID3') return 'audio/mpeg';
+  return null;
+}
+
 export function SafeAudioPlayer({ src, className }: SafeAudioPlayerProps) {
   const [localUrl, setLocalUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [playbackFailed, setPlaybackFailed] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
+    setPlaybackFailed(false);
     if (!src) return;
 
     if (src.startsWith('blob:') || src.startsWith('data:')) {
@@ -76,6 +95,11 @@ export function SafeAudioPlayer({ src, className }: SafeAudioPlayerProps) {
                 finalBlob = new Blob([cleanBytes], { type: 'audio/webm' });
                 console.log('SafeAudioPlayer: On-the-fly repair successful.');
               }
+            } else {
+              const realMime = sniffAudioMime(uint8);
+              if (realMime && !(blob.type || '').startsWith(realMime)) {
+                finalBlob = new Blob([uint8], { type: realMime });
+              }
             }
           } catch (repairErr) {
             console.error('SafeAudioPlayer: Error checking/repairing blob:', repairErr);
@@ -127,9 +151,20 @@ export function SafeAudioPlayer({ src, className }: SafeAudioPlayerProps) {
       <audio 
         ref={audioRef}
         src={localUrl} 
-        controls 
-        className="w-full focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-lg min-h-[54px]" 
+        controls
+        preload="metadata"
+        onError={() => setPlaybackFailed(true)}
+        className="w-full focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-lg min-h-[54px]"
       />
+      {playbackFailed && (
+        <p className="mt-2 text-xs text-amber-700">
+          Rekaman tidak bisa diputar di browser ini.{' '}
+          <a href={src} target="_blank" rel="noopener noreferrer" download className="font-semibold underline">
+            Unduh rekaman
+          </a>{' '}
+          lalu putar dengan pemutar audio di HP, atau buka halaman ini lewat Chrome.
+        </p>
+      )}
     </div>
   );
 }

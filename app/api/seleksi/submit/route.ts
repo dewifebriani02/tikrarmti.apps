@@ -3,6 +3,7 @@ import { createSupabaseAdmin } from '@/lib/supabase';
 import { createServerClient } from '@/lib/supabase/server';
 import { getAuthorizationContext } from '@/lib/rbac';
 import { saveUploadedFile, deleteUploadedFile } from '@/lib/storage';
+import { sniffFileType } from '@/lib/file-type';
 
 // PostgreSQL-backed admin client
 const supabaseAdmin = createSupabaseAdmin();
@@ -102,10 +103,24 @@ export async function POST(request: NextRequest) {
         fileExtension = 'flac';
       }
 
+      const audioBuffer = Buffer.from(await audioFile.arrayBuffer());
+
+      // The MIME type alone is misleading: Chrome records "audio/webm;codecs=opus", which the
+      // checks above label ".opus" -> served as audio/ogg -> the browser cannot play it back.
+      // Trust the container's magic bytes for the formats we can recognise reliably.
+      const sniffed = sniffFileType(audioBuffer);
+      if (sniffed?.kind === 'audio') {
+        if (sniffed.ext === 'webm' || sniffed.ext === 'wav') {
+          fileExtension = sniffed.ext;
+        } else if (sniffed.ext === 'mp4') {
+          fileExtension = 'm4a';
+        } else if (sniffed.ext === 'ogg' && fileExtension !== 'opus') {
+          fileExtension = 'ogg';
+        }
+      }
+
       const fileName = `selection-${user.id}-${Date.now()}.${fileExtension}`;
       console.log('📤 API: Uploading audio file:', fileName, 'Size:', audioFile.size, 'Type:', audioFile.type);
-
-      const audioBuffer = Buffer.from(await audioFile.arrayBuffer());
       const { publicUrl } = await saveUploadedFile('selection-audios', fileName, audioBuffer);
 
       console.log('✅ API: Upload successful, Local URL:', publicUrl);
