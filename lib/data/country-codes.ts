@@ -144,3 +144,27 @@ export const getCountryCodeByName = (countryName: string): CountryCode | undefin
 export const getCountryCodeByDial = (dialCode: string): CountryCode | undefined => {
   return countryCodes.find(country => country.dialCode === dialCode);
 };
+
+// First digit of a mobile number right after the country code. Used to tell a
+// country code typed twice (+60 60 1x..., +62 62 8x...) apart from a real local
+// number that happens to start with the same digits (e.g. Sumut landline +62 62x).
+const MOBILE_LEAD_DIGIT: Record<string, string> = {
+  '+62': '8',
+  '+60': '1',
+};
+
+/**
+ * Removes a country code the user typed again in front of the local part,
+ * e.g. local "60103373723" with dial code "+60" -> "103373723".
+ * Leaves the input untouched when the remainder is too short to be a phone
+ * number or does not look like a mobile number for that country.
+ */
+export const stripRepeatedDialCode = (local: string, dialCode: string): string => {
+  const dialDigits = dialCode.replace('+', '');
+  if (dialDigits.length < 2 || !local.startsWith(dialDigits)) return local;
+  const rest = local.slice(dialDigits.length).replace(/^[\s\-()]*0*/, '');
+  if (rest.replace(/\D/g, '').length < 8) return local;
+  const lead = MOBILE_LEAD_DIGIT[dialCode];
+  if (lead && !rest.startsWith(lead)) return local;
+  return rest;
+};

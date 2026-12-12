@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify';
 import { formatProperName } from '@/lib/utils/proper-name';
-import { countryCodes, getCountryCodeByName } from '@/lib/data/country-codes';
+import { countryCodes, getCountryCodeByName, stripRepeatedDialCode } from '@/lib/data/country-codes';
 
 // Configuration for DOMPurify
 const CONFIG = {
@@ -110,6 +110,10 @@ export function sanitizePhone(input: string | null | undefined, countryCode?: st
         throw new Error(`Kode negara (${matchingCountry.dialCode}) tidak cocok dengan negara yang dipilih (${selectedCountry.dialCode})`);
       }
     }
+
+    // Country code typed twice (+6060103..., +62628...) -> keep a single one
+    const local = sanitized.slice(matchingCountry.dialCode.length);
+    sanitized = matchingCountry.dialCode + stripRepeatedDialCode(local, matchingCountry.dialCode);
   } else if (countryCode) {
     // If no country code in input but country is selected, add it
     const country = getCountryCodeByName(countryCode);

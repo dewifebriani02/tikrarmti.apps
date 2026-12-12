@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Input } from './input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
 import { Label } from './label';
-import { CountryCode, countryCodes, getCountryCodeByName } from '@/lib/data/country-codes';
+import { CountryCode, countryCodes, getCountryCodeByName, stripRepeatedDialCode } from '@/lib/data/country-codes';
 import { Phone } from 'lucide-react';
 
 interface PhoneInputProps {
@@ -111,6 +111,9 @@ export function PhoneInput({
 
     // Remove leading zeros (common mistake for users)
     newValue = newValue.replace(/^0+/, '');
+
+    // Remove the country code if the user typed it again (60103... with +60 selected)
+    newValue = stripRepeatedDialCode(newValue, country.dialCode);
 
     setPhoneNumber(newValue);
 
