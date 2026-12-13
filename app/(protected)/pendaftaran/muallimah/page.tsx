@@ -885,17 +885,26 @@ function MuallimahRegistrationContent() {
     }
   };
 
-  const isAdmin = user?.roles?.includes('admin') || user?.role === 'admin';
-  if (!settingsLoading && !formSettings.muallimah && !isAdmin && !isFormSubmitted && !hasExistingRegistration) {
+  if (authLoading || batchLoading || questionsLoading || settingsLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <Loader2 className="w-8 h-8 animate-spin text-green-600" />
+      </div>
+    );
+  }
+
+  const isAdmin = user?.roles?.includes('admin') || user?.roles?.includes('super_admin') || user?.role === 'admin';
+  const isExistingMuallimahRole = user?.roles?.includes('muallimah') || user?.role === 'muallimah';
+  if (!formSettings.muallimah && !isAdmin && !isExistingMuallimahRole && !isFormSubmitted && !hasExistingRegistration) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-sm border border-gray-100 text-center space-y-4">
           <div className="h-16 w-16 mx-auto rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
             <GraduationCap className="h-8 w-8" />
           </div>
-          <h2 className="text-xl font-black text-gray-900">Pendaftaran Mu'allimah Ditutup</h2>
+          <h2 className="text-xl font-black text-gray-900">Pendaftaran Mu&apos;allimah Ditutup</h2>
           <p className="text-sm text-gray-600">
-            Formulir pendaftaran dan akad Mu'allimah saat ini sedang ditutup atau belum dipublikasikan oleh administrator.
+            Formulir pendaftaran Mu&apos;allimah saat ini ditutup untuk umum. Jika Ukhti adalah Mu&apos;allimah terdaftar, silakan hubungi admin MTI.
           </p>
           <div className="pt-2">
             <Button onClick={() => router.push('/pendaftaran')} className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl">
@@ -903,14 +912,6 @@ function MuallimahRegistrationContent() {
             </Button>
           </div>
         </div>
-      </div>
-    );
-  }
-
-  if (authLoading || batchLoading || questionsLoading) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <Loader2 className="w-8 h-8 animate-spin text-green-600" />
       </div>
     );
   }

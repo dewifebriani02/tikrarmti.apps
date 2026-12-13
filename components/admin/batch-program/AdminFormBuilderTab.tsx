@@ -5,6 +5,14 @@ import { RefreshCw, BookOpen, Save, X, Edit, Check, Sparkles, AlertCircle, Eye, 
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { getRegistrationQuestionsAdmin, updateRegistrationQuestion, getJuzOptionsAdmin } from '@/lib/admin/admin-client';
+import {
+  buildDefaultInfaqOptionEntries,
+  formatInfaqAmount,
+  getInfaqPresetsFromOptions,
+  MIN_CUSTOM_INFAQ_AMOUNT,
+  MIN_INFAQ_AMOUNT,
+  parseInfaqNumeric,
+} from '@/lib/infaq-options';
 
 interface Question {
   id: string;
@@ -65,6 +73,19 @@ export function AdminFormBuilderTab() {
     return labelChanged || descChanged || warnChanged || activeChanged || reqChanged || orderChanged || typeChanged || optionsChanged;
   };
 
+  const sanitizeOptionsForSave = (fieldKey: string, rawOptions: any[]) => {
+    if (fieldKey !== 'ready_for_team') return rawOptions;
+    const valid = (rawOptions || [])
+      .map((opt: any) => {
+        const num = parseInfaqNumeric(opt?.value ?? opt?.label);
+        if (num < MIN_INFAQ_AMOUNT) return null;
+        const formatted = formatInfaqAmount(num);
+        return { label: `Rp ${formatted}`, value: formatted };
+      })
+      .filter(Boolean);
+    return valid.length > 0 ? valid : buildDefaultInfaqOptionEntries();
+  };
+
   const autoSaveQuestion = async () => {
     if (!editingQuestion) return;
     
@@ -77,7 +98,7 @@ export function AdminFormBuilderTab() {
         is_active: editFormData.is_active,
         is_required: editFormData.is_required,
         sort_order: editFormData.sort_order,
-        options: editFormData.options,
+        options: sanitizeOptionsForSave(editingQuestion.field_key, editFormData.options),
         input_type: editFormData.input_type,
       };
 
@@ -199,7 +220,12 @@ export function AdminFormBuilderTab() {
       is_active: Boolean(q.is_active),
       is_required: Boolean(q.is_required),
       sort_order: Number(q.sort_order) || 0,
-      options: Array.isArray(opts) ? [...opts] : [],
+      options:
+        q.field_key === 'ready_for_team' && (!Array.isArray(opts) || opts.length === 0)
+          ? buildDefaultInfaqOptionEntries()
+          : Array.isArray(opts)
+          ? [...opts]
+          : [],
       input_type: q.input_type || "text",
     });
   };
@@ -238,7 +264,7 @@ export function AdminFormBuilderTab() {
         is_active: editFormData.is_active,
         is_required: editFormData.is_required,
         sort_order: editFormData.sort_order,
-        options: editFormData.options,
+        options: sanitizeOptionsForSave(editingQuestion.field_key, editFormData.options),
         input_type: editFormData.input_type,
       });
 
@@ -585,6 +611,85 @@ export function AdminFormBuilderTab() {
                         </span>
                       ))}
                     </div>
+                  </div>
+                ) : editingQuestion && editingQuestion.field_key === 'ready_for_team' ? (
+                  <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-sm text-emerald-950">
+                        <Sparkles className="w-4 h-4 text-emerald-600" />
+                        <span>Pilihan Nominal Infaq Bulanan (Opsi Infaq)</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditFormData({
+                            ...editFormData,
+                            options: buildDefaultInfaqOptionEntries(),
+                          })
+                        }
+                        className="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 underline"
+                      >
+                        Reset Default
+                      </button>
+                    </div>
+                    <p className="text-xs text-emerald-900 leading-relaxed">
+                      Atur daftar tombol nominal infaq yang tampil ketika pendaftar memilih <strong>Akad Infaq</strong>. Nominal preset minimal <strong>Rp {formatInfaqAmount(MIN_INFAQ_AMOUNT)}</strong>, sedangkan opsi <strong>Lainnya</strong> otomatis divalidasi minimal <strong>Rp {formatInfaqAmount(MIN_CUSTOM_INFAQ_AMOUNT)}</strong> agar tidak ada nominal di bawah ketentuan (seperti Rp 10.000).
+                    </p>
+                    <div className="space-y-2 max-h-48 overflow-y-auto p-1.5 border border-emerald-100 rounded-xl bg-white/80">
+                      {(editFormData.options || []).map((opt: any, idx: number) => {
+                        const numeric = parseInfaqNumeric(opt?.value ?? opt?.label);
+                        const isTooLow = numeric > 0 && numeric < MIN_INFAQ_AMOUNT;
+                        return (
+                          <div key={idx} className="flex items-center gap-2 bg-white p-2 rounded-lg border border-emerald-200/80">
+                            <span className="text-xs font-bold text-emerald-800 px-1.5">Rp</span>
+                            <input
+                              type="text"
+                              placeholder="Contoh: 25.000"
+                              value={opt?.value || ''}
+                              onChange={(e) => {
+                                const digits = e.target.value.replace(/\D/g, '');
+                                const formatted = digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+                                const newOptions = [...(editFormData.options || [])];
+                                newOptions[idx] = { label: formatted ? `Rp ${formatted}` : '', value: formatted };
+                                setEditFormData({ ...editFormData, options: newOptions });
+                              }}
+                              className={cn(
+                                "flex-1 px-2.5 py-1.5 border rounded-lg text-xs font-semibold focus:outline-none",
+                                isTooLow
+                                  ? "border-red-300 bg-red-50 text-red-700 focus:border-red-500"
+                                  : "border-gray-200 focus:border-emerald-600"
+                              )}
+                            />
+                            {isTooLow && (
+                              <span className="text-[10px] font-bold text-red-600 whitespace-nowrap">
+                                Min Rp 25.000
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const newOptions = (editFormData.options || []).filter((_, i) => i !== idx);
+                                setEditFormData({ ...editFormData, options: newOptions });
+                              }}
+                              className="p-1 text-red-500 hover:bg-red-50 rounded-md transition-colors"
+                              title="Hapus nominal"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const newOptions = [...(editFormData.options || []), { label: '', value: '' }];
+                        setEditFormData({ ...editFormData, options: newOptions });
+                      }}
+                      className="w-full py-2 bg-emerald-100/70 hover:bg-emerald-100 border border-dashed border-emerald-300 rounded-xl text-xs font-bold text-emerald-800 transition-all"
+                    >
+                      + Tambah Nominal Preset Infaq
+                    </button>
                   </div>
                 ) : ['radio_options', 'select', 'multi_select'].includes(editFormData.input_type) && (
                   <div className="space-y-3 pt-2">
@@ -949,9 +1054,26 @@ function MockInputField({ q, juzList = [] }: { q: any; juzList?: any[] }) {
         </span>
       </div>
       {inputType === 'radio' && (
-        <div className="flex items-start gap-3 p-3 bg-gray-50 border border-gray-100 rounded-xl">
-          <input type="radio" className="mt-0.5 w-5 h-5 text-emerald-600 focus:ring-emerald-500" disabled checked />
-          <span className="text-xs text-gray-500 font-medium">{q.description || 'Ya, saya setuju'}</span>
+        <div className="space-y-2">
+          <div className="flex items-start gap-3 p-3 bg-gray-50 border border-gray-100 rounded-xl">
+            <input type="radio" className="mt-0.5 w-5 h-5 text-emerald-600 focus:ring-emerald-500" disabled checked />
+            <span className="text-xs text-gray-500 font-medium">{q.description || 'Ya, saya setuju'}</span>
+          </div>
+          {q.field_key === 'ready_for_team' && (
+            <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-1.5">
+              <p className="text-[11px] font-bold text-emerald-900">Pilihan Nominal Infaq Aktif:</p>
+              <div className="flex flex-wrap gap-1.5">
+                {getInfaqPresetsFromOptions(q.options).map((preset) => (
+                  <span key={preset} className="px-2 py-0.5 bg-white border border-emerald-200 text-emerald-800 text-[11px] font-bold rounded-md">
+                    Rp {preset}
+                  </span>
+                ))}
+                <span className="px-2 py-0.5 bg-emerald-100 text-emerald-900 text-[11px] font-semibold rounded-md">
+                  Lainnya (min. Rp {formatInfaqAmount(MIN_CUSTOM_INFAQ_AMOUNT)})
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       )}
       {inputType === 'radio_options' && (

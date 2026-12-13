@@ -458,11 +458,14 @@ export default function DashboardSidebar({ isOpen = false, onClose }: UniversalS
         label: 'Testimoni & Alumni',
         icon: <Users className="h-5 w-5" />,
       });
-      baseItems.push({
-        href: '/pendaftaran/muallimah',
-        label: 'Daftar Muallimah',
-        icon: <GraduationCap className="h-5 w-5 text-green-600" />,
-      });
+      // Pendaftaran Mu'allimah ditutup untuk umum; hanya tampil bagi pengguna yang sudah berstatus Mu'allimah / Admin.
+      if ((user?.roles || []).some((r) => r === 'muallimah' || r === 'admin' || r === 'super_admin')) {
+        baseItems.push({
+          href: '/pendaftaran/muallimah',
+          label: 'Daftar Muallimah',
+          icon: <GraduationCap className="h-5 w-5 text-green-600" />,
+        });
+      }
 
       // 5. Akun & Profil
       baseItems.push({ type: 'header', label: 'Profil' });

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { cn, parseAkadFiles } from '@/lib/utils';
 import { formatDateIndo } from '@/lib/utils/date-helpers';
+import { getRequiredSelectionExam } from '@/lib/exam-utils';
 
 export interface TimelineItem {
   id: number;
@@ -379,6 +380,7 @@ function renderItemDescription(
     const daftarUlang = registrationStatus.registration?.daftar_ulang;
     const isCompleted = daftarUlang?.status === 'submitted' || daftarUlang?.status === 'approved';
     const isReEnrollmentStarted = getIsDateStarted(batch?.re_enrollment_date);
+    const requiredExam = getRequiredSelectionExam(registrationStatus?.chosenJuz);
 
     const writtenCard = (
       <Card className={cn(
@@ -391,11 +393,17 @@ function renderItemDescription(
           <div className="flex items-center space-x-3">
             <CheckCircle className={cn("w-5 h-5 flex-shrink-0", !isReEnrollmentStarted ? "text-gray-300" : registrationStatus?.writtenQuizSubmittedAt ? "text-green-600" : "text-gray-400")} />
             <div>
-              <h4 className={cn("text-sm font-bold", !isReEnrollmentStarted && "text-gray-400")}>Test Tertulis (Penempatan Juz)</h4>
+              <h4 className={cn("text-sm font-bold", !isReEnrollmentStarted && "text-gray-400")}>
+                {requiredExam ? `Test Tertulis Prasyarat (Juz ${requiredExam.code})` : 'Test Tertulis (Penempatan Juz)'}
+              </h4>
               <p className="text-xs text-gray-500">
                 {!isReEnrollmentStarted
                   ? `Belum dimulai (Mulai ${batch?.re_enrollment_date ? formatDateIndo(batch.re_enrollment_date) : '-'})`
-                  : registrationStatus?.writtenQuizSubmittedAt ? "Selesai ✓" : "Belum dikerjakan - Wajib untuk penempatan"}
+                  : registrationStatus?.writtenQuizSubmittedAt
+                    ? "Selesai ✓"
+                    : requiredExam
+                      ? `Belum dikerjakan - Wajib ujian Juz ${requiredExam.code} untuk target Juz ${registrationStatus?.chosenJuz}`
+                      : "Belum dikerjakan - Wajib untuk penempatan"}
               </p>
             </div>
           </div>

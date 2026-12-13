@@ -22,12 +22,13 @@ export async function GET(request: NextRequest) {
 
     const batchId = request.nextUrl.searchParams.get('batchId') || request.nextUrl.searchParams.get('batch_id');
 
-    // Get user's tikrar registration
+    // Get user's active tikrar registration (include pending registrations during selection/daftar-ulang)
     let regQuery = supabaseAdmin
       .from('pendaftaran_tikrar_tahfidz')
       .select('*')
       .eq('user_id', user.id)
-      .eq('status', 'approved');
+      .neq('status', 'withdrawn')
+      .neq('status', 'rejected');
 
     if (batchId) {
       regQuery = regQuery.eq('batch_id', batchId);
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
       const eligibility: ExamEligibility = {
         isEligible: false,
         requiredJuz: null,
-        reason: 'No approved registration found. Please register first.',
+        reason: 'No active registration found. Please register first.',
         hasCompleted: false
       };
       return NextResponse.json({ data: eligibility });
@@ -53,6 +54,7 @@ export async function GET(request: NextRequest) {
 
     const registration =
       registrations.find((r) => r.selection_status === 'selected') ||
+      registrations.find((r) => r.status === 'approved') ||
       registrations[0];
 
     const source = request.nextUrl.searchParams.get("source");

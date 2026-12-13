@@ -57,6 +57,7 @@ export function RegistrationHubCard({
   const isMusyrifahActive = typeof showMusyrifah === 'boolean' ? showMusyrifah : Boolean(formSettings.musyrifah);
   const isTikrarActive = Boolean(formSettings.tikrar_tahfidz);
   const isMuallimahActive = Boolean(formSettings.muallimah);
+  const isMuallimahRole = userRoles.includes('muallimah') || userRoles.includes('admin') || userRoles.includes('super_admin');
   const isKelasBerbayarActive = Boolean(formSettings.kelas_berbayar);
 
   // Check registration period
@@ -401,7 +402,8 @@ export function RegistrationHubCard({
                 </div>
               )}
 
-              {/* 3. Mu'allimah */}
+              {/* 3. Mu'allimah (hanya tampil jika dipublikasikan atau pengguna sudah Mu'allimah/terdaftar) */}
+              {(isMuallimahActive || isRegisteredMuallimah || isMuallimahRole) && (
               <div className="bg-white border-2 border-emerald-200/80 hover:border-emerald-400 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -470,6 +472,7 @@ export function RegistrationHubCard({
                   )}
                 </div>
               </div>
+              )}
 
               {/* 4. Musyrifah / Raisah */}
               {(isMusyrifahActive || isRegisteredMusyrifah) && (

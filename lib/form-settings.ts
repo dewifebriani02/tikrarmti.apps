@@ -12,7 +12,7 @@ export type FormKey = keyof FormPublicationSettings;
 export const DEFAULT_FORM_PUBLICATION_SETTINGS: FormPublicationSettings = {
   tikrar_tahfidz: true,
   pra_tikrar: false,
-  muallimah: true,
+  muallimah: false,
   musyrifah: false,
   kelas_berbayar: true,
   daftar_ulang: true,

@@ -20,6 +20,15 @@ import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useFormSettings } from '@/hooks/useFormSettings'
+import { getRequiredSelectionExam } from '@/lib/exam-utils'
+import {
+  formatInfaqAmount,
+  getInfaqPresetsFromOptions,
+  isPresetInfaqAmount,
+  MIN_CUSTOM_INFAQ_AMOUNT,
+  parseInfaqNumeric,
+  validateInfaqAmount,
+} from '@/lib/infaq-options'
 import {
   EditHistoryTimeline,
   RegistrationEditPhaseBanner,
@@ -66,6 +75,7 @@ interface Question {
   is_active: boolean
   is_required: boolean
   sort_order: number
+  options?: any
 }
 
 interface NaikJuzEligibility {
@@ -235,13 +245,15 @@ export default function ThalibahBatch2Page() {
         description: dbQ.description,
         warning_text: dbQ.warning_text,
         is_required: dbQ.is_required,
-        is_active: dbQ.is_active
+        is_active: dbQ.is_active,
+        options: dbQ.options,
       }
     }
     const fallback = FALLBACK_QUESTIONS[key]
     return {
       ...fallback,
-      is_active: true
+      is_active: true,
+      options: undefined,
     }
   }
   const { user, isLoading, isAuthenticated, isUnauthenticated } = useAuth()
@@ -266,6 +278,8 @@ export default function ThalibahBatch2Page() {
   const [naikJuzEligibility, setNaikJuzEligibility] = useState<NaikJuzEligibility | null>(null)
   const [checkingEligibility, setCheckingEligibility] = useState(false)
   const [murojaahCommitmentChecked, setMurojaahCommitmentChecked] = useState(true)
+  const [prereqExamAcknowledged, setPrereqExamAcknowledged] = useState(false)
+  const [isCustomInfaqMode, setIsCustomInfaqMode] = useState(false)
 
 
 
@@ -336,6 +350,7 @@ export default function ThalibahBatch2Page() {
       // User has existing registration, populate form for editing
       setExistingRegistrationId(tikrarRegistration.id)
       setIsEditMode(true)
+      setPrereqExamAcknowledged(true)
 
       const registrationData = tikrarRegistration as any
       setFormData({
@@ -595,6 +610,12 @@ export default function ThalibahBatch2Page() {
   }, [redirectTimer])
 
   const handleInputChange = (field: keyof FormData, value: string | boolean) => {
+    if (field === 'chosen_juz' && value !== formData.chosen_juz) {
+      setPrereqExamAcknowledged(false)
+      if (errors.prereq_exam_acknowledged) {
+        setErrors(prev => ({ ...prev, prereq_exam_acknowledged: '' }))
+      }
+    }
     setFormData(prev => ({ ...prev, [field]: value }))
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: '' }))
@@ -677,11 +698,17 @@ export default function ThalibahBatch2Page() {
       }
       
       const qChosenJuz = getQuestionMeta('chosen_juz')
+      const requiredPrereqExam = getRequiredSelectionExam(formData.chosen_juz)
       if (qChosenJuz.is_active && qChosenJuz.is_required && !formData.chosen_juz) {
         newErrors.chosen_juz = 'Pilih salah satu pilihan juz'
-      } else if (naikJuzEligibility?.is_alumni && naikJuzEligibility.is_naik_juz && !naikJuzEligibility.is_40x_completed) {
-        if (!murojaahCommitmentChecked) {
-          newErrors.murojaah_commitment = 'Ukhti wajib menyetujui komitmen menyelesaikan sisa putaran Murojaah 40X di Ruang Alumni.'
+      } else {
+        if (requiredPrereqExam && !prereqExamAcknowledged) {
+          newErrors.prereq_exam_acknowledged = `Ukhti wajib menyetujui syarat mengikuti Ujian Tertulis Prasyarat Juz ${requiredPrereqExam.code} untuk memilih Juz ${formData.chosen_juz}.`
+        }
+        if (naikJuzEligibility?.is_alumni && naikJuzEligibility.is_naik_juz && !naikJuzEligibility.is_40x_completed) {
+          if (!murojaahCommitmentChecked) {
+            newErrors.murojaah_commitment = 'Ukhti wajib menyetujui komitmen menyelesaikan sisa putaran Murojaah 40X di Ruang Alumni.'
+          }
         }
       }
       
@@ -697,10 +724,14 @@ export default function ThalibahBatch2Page() {
       
       const qReady = getQuestionMeta('ready_for_team')
       if (qReady.is_active) {
+        const infaqPresets = getInfaqPresetsFromOptions(qReady.options)
         if (qReady.is_required && !formData.ready_for_team) {
           newErrors.ready_for_team = 'Pilih salah satu opsi'
-        } else if (formData.ready_for_team === 'infaq' && !formData.infaq_amount) {
-          newErrors.infaq_amount = 'Pilih nominal infaq bulanan'
+        } else if (formData.ready_for_team === 'infaq') {
+          const infaqCheck = validateInfaqAmount(formData.infaq_amount, infaqPresets)
+          if (!infaqCheck.valid) {
+            newErrors.infaq_amount = infaqCheck.error || 'Nominal infaq bulanan tidak valid'
+          }
         }
       }
     }
@@ -1288,11 +1319,14 @@ export default function ThalibahBatch2Page() {
                     if (b.juz_number !== a.juz_number) return b.juz_number - a.juz_number
                     return (a.part || '').localeCompare(b.part || '')
                   })
-                  .map((juz) => (
-                    <SelectItem key={juz.id} value={juz.code}>
-                      {juz.name}
-                    </SelectItem>
-                  ))}
+                  .map((juz) => {
+                    const reqExam = getRequiredSelectionExam(juz.code)
+                    return (
+                      <SelectItem key={juz.id} value={juz.code}>
+                        {juz.name}{reqExam ? ` — Wajib Ujian Juz ${reqExam.code}` : ' — Tanpa Ujian Tertulis'}
+                      </SelectItem>
+                    )
+                  })}
               </SelectContent>
             </Select>
 
@@ -1332,6 +1366,61 @@ export default function ThalibahBatch2Page() {
             {errors.chosen_juz && (
               <p className="text-red-500 text-sm font-medium">{errors.chosen_juz}</p>
             )}
+
+            {/* Wajib Ujian Tertulis Prasyarat untuk Juz selain 30A (mis. 30B -> wajib ujian 30A, dst.) */}
+            {(() => {
+              const reqExam = getRequiredSelectionExam(formData.chosen_juz)
+              if (!reqExam) return null
+              const has30AOption = juzOptions.some((j) => j.code.toUpperCase() === '30A')
+              return (
+                <div className="mt-2 p-4 bg-indigo-50/90 border border-indigo-200 rounded-xl space-y-3" data-field="prereq_exam_acknowledged">
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 text-indigo-700 mt-0.5 flex-shrink-0" />
+                    <div className="space-y-1 text-xs sm:text-sm text-indigo-950">
+                      <p className="font-bold text-indigo-900">
+                        Syarat Wajib Ujian Tertulis Prasyarat: Juz {reqExam.code}
+                      </p>
+                      <p className="leading-relaxed text-indigo-900/90">
+                        Karena Ukhti memilih <strong>Juz {formData.chosen_juz}</strong> (bukan Juz 30A), Ukhti <strong>wajib mengikuti dan lulus Ujian Tertulis Juz {reqExam.code}</strong> (nilai minimal 80) pada tahap seleksi / daftar ulang untuk memastikan kesiapan hafalan juz sebelumnya. Jika belum lulus ujian prasyarat, penempatan akan diarahkan ke <strong>Juz 30A</strong>.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start space-x-3 p-3 bg-white border border-indigo-200 rounded-lg">
+                    <Checkbox
+                      id="prereq_exam_acknowledged"
+                      checked={prereqExamAcknowledged}
+                      onCheckedChange={(checked) => {
+                        setPrereqExamAcknowledged(!!checked)
+                        if (errors.prereq_exam_acknowledged) {
+                          setErrors((prev) => ({ ...prev, prereq_exam_acknowledged: '' }))
+                        }
+                      }}
+                      className="mt-0.5"
+                    />
+                    <Label htmlFor="prereq_exam_acknowledged" className="text-xs sm:text-sm font-medium text-indigo-950 cursor-pointer leading-relaxed">
+                      Saya memahami dan bersedia mengikuti <strong>Ujian Tertulis Juz {reqExam.code}</strong> sebagai syarat memilih <strong>Juz {formData.chosen_juz}</strong>.<span className="text-red-500">*</span>
+                    </Label>
+                  </div>
+
+                  {errors.prereq_exam_acknowledged && (
+                    <p className="text-red-600 text-xs sm:text-sm font-medium">{errors.prereq_exam_acknowledged}</p>
+                  )}
+
+                  {has30AOption && (
+                    <div className="pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleInputChange('chosen_juz', '30A')}
+                        className="text-xs font-semibold text-indigo-700 hover:text-indigo-900 underline"
+                      >
+                        Ingin mulai dari awal tanpa ujian tertulis? Pilih Juz 30A saja
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
 
             {/* Status & Banner Validasi Naik Juz (Murojaah 40X) */}
             {checkingEligibility && (
@@ -1507,9 +1596,11 @@ export default function ThalibahBatch2Page() {
                   value="infaq"
                   checked={formData.ready_for_team === 'infaq'}
                   onChange={() => {
+                    const presets = getInfaqPresetsFromOptions(getQuestionMeta('ready_for_team').options);
                     handleInputChange('ready_for_team', 'infaq');
                     if (!formData.infaq_amount) {
-                      handleInputChange('infaq_amount', '25.000');
+                      handleInputChange('infaq_amount', presets[0] || '25.000');
+                      setIsCustomInfaqMode(false);
                     }
                   }}
                   className="mt-1 text-green-600 focus:ring-green-500"
@@ -1519,64 +1610,83 @@ export default function ThalibahBatch2Page() {
                 </Label>
               </div>
  
-              {formData.ready_for_team === 'infaq' && (
-                <div className="mt-3 ml-8 p-4 bg-emerald-50/50 border border-emerald-100 rounded-lg space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
-                  <Label className="text-sm font-bold text-emerald-950 block mb-1">
-                    Nominal Infaq Wajib Per Bulan<span className="text-red-500">*</span>
-                  </Label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {['25.000', '50.000', '100.000', 'Lainnya'].map((val) => {
-                      const isSelected = val === 'Lainnya' 
-                        ? !['25.000', '50.000', '100.000'].includes(formData.infaq_amount)
-                        : formData.infaq_amount === val;
-                      
-                      return (
-                        <button
-                          key={val}
-                          type="button"
-                          onClick={() => {
-                            if (val === 'Lainnya') {
-                              handleInputChange('infaq_amount', '');
-                            } else {
-                              handleInputChange('infaq_amount', val);
-                            }
-                          }}
-                          className={cn(
-                            "py-2.5 px-3 text-xs sm:text-sm font-bold rounded-lg border transition-all duration-200 text-center",
-                            isSelected 
-                              ? "bg-green-600 text-white border-green-600 shadow-sm"
-                              : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
-                          )}
-                        >
-                          {val === 'Lainnya' ? 'Lainnya' : `Rp ${val}`}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  
-                  {(!['25.000', '50.000', '100.000'].includes(formData.infaq_amount)) && (
-                    <div className="space-y-1.5 animate-in fade-in slide-in-from-top-1 duration-250">
-                      <Label htmlFor="custom_infaq" className="text-xs font-semibold text-emerald-800">Masukkan Nominal Infaq Lainnya (Rp)</Label>
-                      <Input
-                        id="custom_infaq"
-                        type="text"
-                        value={formData.infaq_amount.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
-                        onChange={(e) => {
-                          const rawVal = e.target.value.replace(/\D/g, '');
-                          const formatted = rawVal.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-                          handleInputChange('infaq_amount', formatted);
-                        }}
-                        placeholder="Contoh: 150.000"
-                        className="text-base py-3"
-                      />
+              {formData.ready_for_team === 'infaq' && (() => {
+                const infaqPresets = getInfaqPresetsFromOptions(getQuestionMeta('ready_for_team').options);
+                const isPresetSelected = isPresetInfaqAmount(formData.infaq_amount, infaqPresets);
+                const showCustomInput = isCustomInfaqMode || !isPresetSelected;
+                const minCustomInfaq = Math.max(
+                  MIN_CUSTOM_INFAQ_AMOUNT,
+                  ...infaqPresets.map((p) => parseInfaqNumeric(p))
+                );
+                return (
+                  <div className="mt-3 ml-8 p-4 bg-emerald-50/50 border border-emerald-100 rounded-lg space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <Label className="text-sm font-bold text-emerald-950 block mb-1">
+                      Nominal Infaq Wajib Per Bulan<span className="text-red-500">*</span>
+                    </Label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {[...infaqPresets, 'Lainnya'].map((val) => {
+                        const isSelected = val === 'Lainnya'
+                          ? showCustomInput
+                          : !showCustomInput && parseInfaqNumeric(formData.infaq_amount) === parseInfaqNumeric(val);
+
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => {
+                              if (val === 'Lainnya') {
+                                setIsCustomInfaqMode(true);
+                                if (isPresetSelected) {
+                                  handleInputChange('infaq_amount', '');
+                                }
+                              } else {
+                                setIsCustomInfaqMode(false);
+                                handleInputChange('infaq_amount', val);
+                              }
+                            }}
+                            className={cn(
+                              "py-2.5 px-3 text-xs sm:text-sm font-bold rounded-lg border transition-all duration-200 text-center",
+                              isSelected
+                                ? "bg-green-600 text-white border-green-600 shadow-sm"
+                                : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
+                            )}
+                          >
+                            {val === 'Lainnya' ? 'Lainnya' : `Rp ${val}`}
+                          </button>
+                        );
+                      })}
                     </div>
-                  )}
-                  
-                  {errors.infaq_amount && (
-                    <p className="text-red-500 text-xs sm:text-sm font-medium">{errors.infaq_amount}</p>
-                  )}
-                </div>
-              )}
+
+                    {showCustomInput && (
+                      <div className="space-y-1.5 animate-in fade-in slide-in-from-top-1 duration-250">
+                        <Label htmlFor="custom_infaq" className="text-xs font-semibold text-emerald-800">
+                          Masukkan Nominal Infaq Lainnya (minimal Rp {formatInfaqAmount(minCustomInfaq)})
+                        </Label>
+                        <Input
+                          id="custom_infaq"
+                          type="text"
+                          inputMode="numeric"
+                          value={formData.infaq_amount.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+                          onChange={(e) => {
+                            const rawVal = e.target.value.replace(/\D/g, '');
+                            const formatted = rawVal.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+                            handleInputChange('infaq_amount', formatted);
+                          }}
+                          placeholder="Contoh: 150.000"
+                          className="text-base py-3"
+                        />
+                        <p className="text-[11px] text-emerald-700">
+                          Nominal lainnya minimal <strong>Rp {formatInfaqAmount(minCustomInfaq)}</strong>. Untuk nominal di bawah itu, silakan pilih opsi {infaqPresets.map((p) => `Rp ${p}`).join(' / ')}.
+                        </p>
+                      </div>
+                    )}
+
+                    {errors.infaq_amount && (
+                      <p className="text-red-500 text-xs sm:text-sm font-medium">{errors.infaq_amount}</p>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
             {errors.ready_for_team && (
               <p className="text-red-500 text-xs">{errors.ready_for_team}</p>

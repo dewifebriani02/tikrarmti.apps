@@ -9,6 +9,8 @@ import {
   syncMuallimahHalaqahAndNotifyThalibah,
 } from '@/lib/pendaftaran/edit-history';
 import { ensureCalonThalibahIfUnapproved } from '@/lib/thalibah-role-guard';
+import { getInfaqPresetsFromOptions, validateInfaqAmount } from '@/lib/infaq-options';
+import { DEFAULT_FORM_PUBLICATION_SETTINGS } from '@/lib/form-settings';
 
 const TIKRAR_FIELD_LABELS: Record<string, string> = {
   chosen_juz: 'Pilihan Juz',
@@ -145,6 +147,26 @@ export async function submitTikrarRegistrationImpl(
 
     const isJanda = formData.has_permission === 'janda';
 
+    let normalizedInfaqAmount: string | null = null;
+    if (formData.ready_for_team === 'infaq') {
+      const supabaseAdminForInfaq = createSupabaseAdmin();
+      const { data: readyQuestion } = await supabaseAdminForInfaq
+        .from('registration_questions')
+        .select('options')
+        .eq('field_key', 'ready_for_team')
+        .maybeSingle();
+      const activePresets = getInfaqPresetsFromOptions(readyQuestion?.options);
+      const infaqCheck = validateInfaqAmount(formData.infaq_amount, activePresets);
+      if (!infaqCheck.valid) {
+        return {
+          success: false,
+          statusCode: 400,
+          error: infaqCheck.error || 'Nominal infaq tidak valid.',
+        };
+      }
+      normalizedInfaqAmount = infaqCheck.normalized;
+    }
+
     const submitData: Record<string, any> = {
       user_id: authUser.id,
       batch_id: batch.id,
@@ -171,7 +193,7 @@ export async function submitTikrarRegistrationImpl(
       no_travel_plans: formData.no_travel_plans,
       motivation: formData.motivation,
       ready_for_team: formData.ready_for_team,
-      infaq_amount: formData.ready_for_team === 'infaq' ? formData.infaq_amount : null,
+      infaq_amount: normalizedInfaqAmount,
       main_time_slot: formData.main_time_slot,
       backup_time_slot: formData.backup_time_slot,
       time_commitment: formData.time_commitment,
@@ -411,6 +433,26 @@ export async function submitPraTikrarRegistrationImpl(
 
     const isJanda = formData.has_permission === 'janda';
 
+    let praNormalizedInfaqAmount: string | null = null;
+    if (formData.ready_for_team === 'infaq') {
+      const supabaseAdminForInfaq = createSupabaseAdmin();
+      const { data: readyQuestion } = await supabaseAdminForInfaq
+        .from('pra_tikrar_registration_questions')
+        .select('options')
+        .eq('field_key', 'ready_for_team')
+        .maybeSingle();
+      const activePresets = getInfaqPresetsFromOptions(readyQuestion?.options);
+      const infaqCheck = validateInfaqAmount(formData.infaq_amount, activePresets);
+      if (!infaqCheck.valid) {
+        return {
+          success: false,
+          statusCode: 400,
+          error: infaqCheck.error || 'Nominal infaq tidak valid.',
+        };
+      }
+      praNormalizedInfaqAmount = infaqCheck.normalized;
+    }
+
     const submitData: Record<string, any> = {
       user_id: authUser.id,
       batch_id: batch.id,
@@ -431,6 +473,8 @@ export async function submitPraTikrarRegistrationImpl(
       permission_phone: isJanda ? '' : formData.permission_phone,
       chosen_juz: formData.chosen_juz || 'Nuroniyah',
       motivation: formData.motivation,
+      ...(formData.ready_for_team ? { ready_for_team: formData.ready_for_team } : {}),
+      ...(formData.ready_for_team === 'infaq' ? { infaq_amount: praNormalizedInfaqAmount } : {}),
       questions: formData.questions || null,
       ...(isEditMode
         ? {}
@@ -594,6 +638,57 @@ export async function submitMuallimahRegistrationImpl(
 
     if (!batchId) {
       return { success: false, statusCode: 400, error: 'Batch ID tidak ditemukan' };
+    }
+
+    // Enforce form publication gate: when Mu'allimah public registration is closed,
+    // only admins, existing muallimah role holders, or previously registered muallimah may submit/edit.
+    const { data: pubSettingRow } = await supabaseAdmin
+      .from('system_settings')
+      .select('value')
+      .eq('key', 'form_publication_settings')
+      .maybeSingle();
+
+    let isMuallimahPublished = DEFAULT_FORM_PUBLICATION_SETTINGS.muallimah;
+    if (pubSettingRow?.value) {
+      try {
+        const parsed = typeof pubSettingRow.value === 'string'
+          ? JSON.parse(pubSettingRow.value)
+          : pubSettingRow.value;
+        if (typeof parsed?.muallimah === 'boolean') {
+          isMuallimahPublished = parsed.muallimah;
+        }
+      } catch {
+        // fall back to default (false)
+      }
+    }
+
+    if (!isMuallimahPublished) {
+      const [{ data: userRoleRow }, { data: existingProfileRow }, { data: existingAkadRow }] = await Promise.all([
+        supabaseAdmin.from('users').select('role, roles').eq('id', authUser.id).maybeSingle(),
+        supabaseAdmin.from('muallimah_registrations').select('id').eq('user_id', authUser.id).limit(1).maybeSingle(),
+        supabaseAdmin.from('muallimah_akads').select('id').eq('user_id', authUser.id).limit(1).maybeSingle(),
+      ]);
+
+      const rolesList: string[] = Array.isArray(userRoleRow?.roles) ? userRoleRow.roles : [];
+      const primaryRole: string = userRoleRow?.role || '';
+      const isAllowed = Boolean(
+        rolesList.includes('admin') ||
+        rolesList.includes('super_admin') ||
+        rolesList.includes('muallimah') ||
+        primaryRole === 'admin' ||
+        primaryRole === 'super_admin' ||
+        primaryRole === 'muallimah' ||
+        existingProfileRow?.id ||
+        existingAkadRow?.id
+      );
+
+      if (!isAllowed) {
+        return {
+          success: false,
+          statusCode: 403,
+          error: "Pendaftaran Mu'allimah saat ini ditutup untuk umum. Hubungi admin jika Ukhti adalah Mu'allimah terdaftar.",
+        };
+      }
     }
 
     const preferredScheduleObj: Record<string, any> = {};

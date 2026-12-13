@@ -22,7 +22,7 @@ import { useBatchTimeline } from '@/hooks/useBatchTimeline';
 import { formatFullDateIndo, formatDateIndo, getDayNameIndo, toHijri } from '@/lib/utils/date-helpers';
 import { getRoleRank, ROLE_RANKS, isStaff } from '@/lib/roles';
 import { cn } from '@/lib/utils';
-import { isNoSelectionExamJuz } from '@/lib/exam-utils';
+import { getRequiredSelectionExam, isNoSelectionExamJuz } from '@/lib/exam-utils';
 
 // Extended type for tikrar registration with all fields from pendaftaran_tikrar_tahfidz table
 interface TikrarRegistration extends Pendaftaran {
@@ -426,6 +426,7 @@ export default function PerjalananSaya() {
   }, [user, registrations, batch, isAlumnus, batchId]);
 
   const isJuz30 = isNoSelectionExamJuz(registrationStatus?.chosenJuz);
+  const requiredSelectionExam = getRequiredSelectionExam(registrationStatus?.chosenJuz);
 
   const isLoading = authLoading || registrationsLoading || akadQuizLoading;
 
@@ -619,10 +620,10 @@ export default function PerjalananSaya() {
         icon: <CheckCircle className="w-4 h-4" />,
         subPhases: [
           { 
-            name: 'Test Tertulis', 
+            name: requiredSelectionExam && !isPraTikrar ? `Test Tertulis (Juz ${requiredSelectionExam.code})` : 'Test Tertulis', 
             date: formatDateRangeShort(batch?.re_enrollment_date, batch?.opening_class_date),
             done: isPraTikrar || isJuz30 || (hasFormPendaftaran && hasWritten), 
-            data: (isPraTikrar || isJuz30) ? `Tidak wajib (${isPraTikrar ? 'Pra-Tikrar' : 'Juz 30A'}) ✓` : (hasFormPendaftaran && hasWritten ? 'Selesai ✓' : (registrationStatus?.examScore != null ? `Nilai: ${registrationStatus.examScore} (Belum Lulus)` : (hasFormPendaftaran ? 'Penempatan juz (bukan kelulusan)' : 'Isi form dahulu'))), 
+            data: (isPraTikrar || isJuz30) ? `Tidak wajib (${isPraTikrar ? 'Pra-Tikrar' : 'Juz 30A'}) ✓` : (hasFormPendaftaran && hasWritten ? 'Selesai ✓' : (registrationStatus?.examScore != null ? `Nilai: ${registrationStatus.examScore} (Belum Lulus)` : (hasFormPendaftaran ? (requiredSelectionExam ? `Wajib ujian prasyarat Juz ${requiredSelectionExam.code}` : 'Penempatan juz (bukan kelulusan)') : 'Isi form dahulu'))), 
             reviewType: hasFormPendaftaran && (hasWritten || registrationStatus?.examScore != null) ? 'written' : null,
             isLocked: !hasFormPendaftaran || !isSelectionDone || (!isSelectionPassed && !isPraTikrar),
             isTestAction: hasFormPendaftaran && !isPraTikrar && !isJuz30 && !hasWritten && isSelectionDone && isSelectionPassed,
@@ -667,7 +668,7 @@ export default function PerjalananSaya() {
             data: isPraTikrar ? 'Tidak wajib (Pra-Tikrar) ✓' : (() => {
               if (!hasAkadFiles) return 'Belum submit akad';
               if (!isAkadSubmitted) return 'Silakan klik Mulai di Upload Akad terlebih dahulu';
-              if (!isPraTikrar && !isJuz30 && !hasWritten) return 'Selesaikan Test Tertulis terlebih dahulu';
+              if (!isPraTikrar && !isJuz30 && !hasWritten) return requiredSelectionExam ? `Selesaikan Test Tertulis Juz ${requiredSelectionExam.code} terlebih dahulu` : 'Selesaikan Test Tertulis terlebih dahulu';
               // Build detailed status showing what's done and what's missing
               const parts: string[] = [];
               parts.push(hasHalaqah ? `Halaqah: ✓` : `Halaqah belum dipilih`);

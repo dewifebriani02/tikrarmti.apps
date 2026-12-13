@@ -21,6 +21,14 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useFormSettings } from '@/hooks/useFormSettings'
 import {
+  formatInfaqAmount,
+  getInfaqPresetsFromOptions,
+  isPresetInfaqAmount,
+  MIN_CUSTOM_INFAQ_AMOUNT,
+  parseInfaqNumeric,
+  validateInfaqAmount,
+} from '@/lib/infaq-options'
+import {
   EditHistoryTimeline,
   RegistrationEditPhaseBanner,
   type EditHistoryItem,
@@ -66,6 +74,7 @@ interface Question {
   is_active: boolean
   is_required: boolean
   sort_order: number
+  options?: any
 }
 
 const FALLBACK_QUESTIONS: Record<string, { label: string; description: string | null; warning_text: string | null; is_required: boolean }> = {
@@ -219,13 +228,15 @@ export default function ThalibahBatch2Page() {
         description: dbQ.description,
         warning_text: dbQ.warning_text,
         is_required: dbQ.is_required,
-        is_active: dbQ.is_active
+        is_active: dbQ.is_active,
+        options: dbQ.options,
       }
     }
     const fallback = FALLBACK_QUESTIONS[key]
     return {
       ...fallback,
-      is_active: true
+      is_active: true,
+      options: undefined,
     }
   }
   const { user, isLoading, isAuthenticated, isUnauthenticated } = useAuth()
@@ -453,6 +464,7 @@ export default function ThalibahBatch2Page() {
   }, [formData, currentSection, isMounted, user?.id])
 
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [isCustomInfaqMode, setIsCustomInfaqMode] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'success_update' | 'error'>('idle')
 
@@ -641,10 +653,14 @@ export default function ThalibahBatch2Page() {
       
       const qReady = getQuestionMeta('ready_for_team')
       if (qReady.is_active) {
+        const infaqPresets = getInfaqPresetsFromOptions(qReady.options)
         if (qReady.is_required && !formData.ready_for_team) {
           newErrors.ready_for_team = 'Pilih salah satu opsi'
-        } else if (formData.ready_for_team === 'infaq' && !formData.infaq_amount) {
-          newErrors.infaq_amount = 'Pilih nominal infaq bulanan'
+        } else if (formData.ready_for_team === 'infaq') {
+          const infaqCheck = validateInfaqAmount(formData.infaq_amount, infaqPresets)
+          if (!infaqCheck.valid) {
+            newErrors.infaq_amount = infaqCheck.error || 'Nominal infaq bulanan tidak valid'
+          }
         }
       }
     }
@@ -1355,9 +1371,11 @@ export default function ThalibahBatch2Page() {
                   value="infaq"
                   checked={formData.ready_for_team === 'infaq'}
                   onChange={() => {
+                    const presets = getInfaqPresetsFromOptions(getQuestionMeta('ready_for_team').options);
                     handleInputChange('ready_for_team', 'infaq');
                     if (!formData.infaq_amount) {
-                      handleInputChange('infaq_amount', '25.000');
+                      handleInputChange('infaq_amount', presets[0] || '25.000');
+                      setIsCustomInfaqMode(false);
                     }
                   }}
                   className="mt-1 text-green-600 focus:ring-green-500"
@@ -1367,64 +1385,83 @@ export default function ThalibahBatch2Page() {
                 </Label>
               </div>
  
-              {formData.ready_for_team === 'infaq' && (
-                <div className="mt-3 ml-8 p-4 bg-emerald-50/50 border border-emerald-100 rounded-lg space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
-                  <Label className="text-sm font-bold text-emerald-950 block mb-1">
-                    Nominal Infaq Wajib Per Bulan<span className="text-red-500">*</span>
-                  </Label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {['25.000', '50.000', '100.000', 'Lainnya'].map((val) => {
-                      const isSelected = val === 'Lainnya' 
-                        ? !['25.000', '50.000', '100.000'].includes(formData.infaq_amount)
-                        : formData.infaq_amount === val;
-                      
-                      return (
-                        <button
-                          key={val}
-                          type="button"
-                          onClick={() => {
-                            if (val === 'Lainnya') {
-                              handleInputChange('infaq_amount', '');
-                            } else {
-                              handleInputChange('infaq_amount', val);
-                            }
-                          }}
-                          className={cn(
-                            "py-2.5 px-3 text-xs sm:text-sm font-bold rounded-lg border transition-all duration-200 text-center",
-                            isSelected 
-                              ? "bg-green-600 text-white border-green-600 shadow-sm"
-                              : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
-                          )}
-                        >
-                          {val === 'Lainnya' ? 'Lainnya' : `Rp ${val}`}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  
-                  {(!['25.000', '50.000', '100.000'].includes(formData.infaq_amount)) && (
-                    <div className="space-y-1.5 animate-in fade-in slide-in-from-top-1 duration-250">
-                      <Label htmlFor="custom_infaq" className="text-xs font-semibold text-emerald-800">Masukkan Nominal Infaq Lainnya (Rp)</Label>
-                      <Input
-                        id="custom_infaq"
-                        type="text"
-                        value={formData.infaq_amount.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
-                        onChange={(e) => {
-                          const rawVal = e.target.value.replace(/\D/g, '');
-                          const formatted = rawVal.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-                          handleInputChange('infaq_amount', formatted);
-                        }}
-                        placeholder="Contoh: 150.000"
-                        className="text-base py-3"
-                      />
+              {formData.ready_for_team === 'infaq' && (() => {
+                const infaqPresets = getInfaqPresetsFromOptions(getQuestionMeta('ready_for_team').options);
+                const isPresetSelected = isPresetInfaqAmount(formData.infaq_amount, infaqPresets);
+                const showCustomInput = isCustomInfaqMode || !isPresetSelected;
+                const minCustomInfaq = Math.max(
+                  MIN_CUSTOM_INFAQ_AMOUNT,
+                  ...infaqPresets.map((p) => parseInfaqNumeric(p))
+                );
+                return (
+                  <div className="mt-3 ml-8 p-4 bg-emerald-50/50 border border-emerald-100 rounded-lg space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <Label className="text-sm font-bold text-emerald-950 block mb-1">
+                      Nominal Infaq Wajib Per Bulan<span className="text-red-500">*</span>
+                    </Label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {[...infaqPresets, 'Lainnya'].map((val) => {
+                        const isSelected = val === 'Lainnya'
+                          ? showCustomInput
+                          : !showCustomInput && parseInfaqNumeric(formData.infaq_amount) === parseInfaqNumeric(val);
+
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => {
+                              if (val === 'Lainnya') {
+                                setIsCustomInfaqMode(true);
+                                if (isPresetSelected) {
+                                  handleInputChange('infaq_amount', '');
+                                }
+                              } else {
+                                setIsCustomInfaqMode(false);
+                                handleInputChange('infaq_amount', val);
+                              }
+                            }}
+                            className={cn(
+                              "py-2.5 px-3 text-xs sm:text-sm font-bold rounded-lg border transition-all duration-200 text-center",
+                              isSelected
+                                ? "bg-green-600 text-white border-green-600 shadow-sm"
+                                : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
+                            )}
+                          >
+                            {val === 'Lainnya' ? 'Lainnya' : `Rp ${val}`}
+                          </button>
+                        );
+                      })}
                     </div>
-                  )}
-                  
-                  {errors.infaq_amount && (
-                    <p className="text-red-500 text-xs sm:text-sm font-medium">{errors.infaq_amount}</p>
-                  )}
-                </div>
-              )}
+
+                    {showCustomInput && (
+                      <div className="space-y-1.5 animate-in fade-in slide-in-from-top-1 duration-250">
+                        <Label htmlFor="custom_infaq" className="text-xs font-semibold text-emerald-800">
+                          Masukkan Nominal Infaq Lainnya (minimal Rp {formatInfaqAmount(minCustomInfaq)})
+                        </Label>
+                        <Input
+                          id="custom_infaq"
+                          type="text"
+                          inputMode="numeric"
+                          value={formData.infaq_amount.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+                          onChange={(e) => {
+                            const rawVal = e.target.value.replace(/\D/g, '');
+                            const formatted = rawVal.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+                            handleInputChange('infaq_amount', formatted);
+                          }}
+                          placeholder="Contoh: 150.000"
+                          className="text-base py-3"
+                        />
+                        <p className="text-[11px] text-emerald-700">
+                          Nominal lainnya minimal <strong>Rp {formatInfaqAmount(minCustomInfaq)}</strong>. Untuk nominal di bawah itu, silakan pilih opsi {infaqPresets.map((p) => `Rp ${p}`).join(' / ')}.
+                        </p>
+                      </div>
+                    )}
+
+                    {errors.infaq_amount && (
+                      <p className="text-red-500 text-xs sm:text-sm font-medium">{errors.infaq_amount}</p>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
             {errors.ready_for_team && (
               <p className="text-red-500 text-xs">{errors.ready_for_team}</p>
