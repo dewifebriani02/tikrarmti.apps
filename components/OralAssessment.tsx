@@ -296,15 +296,8 @@ export function OralAssessment({
             </div>
           </div>
           <SafeAudioPlayer src={oralSubmissionUrl} />
-          <div className="mt-3 flex justify-between items-center gap-2">
-            <a
-              href={oralSubmissionUrl}
-              download={oralSubmissionUrl.split('/').pop()?.split('?')[0] ?? 'rekaman.webm'}
-              className="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer no-underline"
-            >
-              📥 Unduh Rekaman
-            </a>
-            {!readOnly && (
+          {!readOnly && (
+            <div className="mt-3 flex justify-end items-center gap-2">
               <button
                 type="button"
                 onClick={handleResetSubmission}
@@ -313,8 +306,8 @@ export function OralAssessment({
               >
                 {saving ? 'Memproses...' : '⚠️ Hapus & Minta Rekam Ulang'}
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="bg-yellow-50 p-4 rounded-lg">

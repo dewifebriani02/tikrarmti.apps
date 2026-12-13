@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Mic, Upload, CheckCircle, AlertCircle, Loader2, Play, Pause, FileAudio, RefreshCw, Trash2 } from 'lucide-react';
+import { Mic, Upload, CheckCircle, AlertCircle, Loader2, Play, Pause, RefreshCw, Trash2 } from 'lucide-react';
 import { UserProfileCard } from '@/components/UserProfileCard';
 import { SafeAudioPlayer } from '@/components/SafeAudioPlayer';
 
@@ -27,6 +27,7 @@ function RekamSuaraContent() {
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioURL, setAudioURL] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isReadingFile, setIsReadingFile] = useState(false);
   const [uploadSuccess, setUploadSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [recordingTime, setRecordingTime] = useState(0);
@@ -385,6 +386,8 @@ function RekamSuaraContent() {
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Allow selecting the same file again after a validation/read failure.
+    e.target.value = '';
     if (!file) return;
 
     setError(null);
@@ -402,6 +405,7 @@ function RekamSuaraContent() {
     // Read the File into an in-memory Blob immediately while the Android content:// URI permission is still valid.
     // Otherwise, listening to the preview 3 times (~5 minutes) causes Android to revoke the temporary file handle,
     // which makes fetch/FormData throw "TypeError: Failed to fetch" (ERR_UPLOAD_FILE_CHANGED / ERR_ACCESS_DENIED).
+    setIsReadingFile(true);
     try {
       const arrayBuffer = await file.arrayBuffer();
       const safeName = file.name || `recording-${Date.now()}.mp3`;
@@ -413,9 +417,10 @@ function RekamSuaraContent() {
       setAudioBlob(inMemoryFile);
       updateAudioURL(URL.createObjectURL(inMemoryFile));
     } catch (readErr) {
-      console.warn('[FILE READ] Fallback to raw File reference:', readErr);
-      setAudioBlob(file);
-      updateAudioURL(URL.createObjectURL(file));
+      console.warn('[FILE READ] Unable to read selected recording:', readErr);
+      setError('File rekaman tidak bisa dibaca. Simpan file di perangkat terlebih dahulu, lalu pilih kembali. Jika pemilih file tidak terbuka, buka halaman ini langsung di Chrome atau Safari.');
+    } finally {
+      setIsReadingFile(false);
     }
   };
 
@@ -964,6 +969,7 @@ function RekamSuaraContent() {
                 <div className="space-y-4">
                   {/* Live Recording Button */}
                   <Button
+                    disabled={isReadingFile}
                     onClick={startRecording}
                     className="w-full bg-green-700 hover:bg-green-800 text-white py-6 text-base font-bold shadow-sm"
                   >
@@ -978,28 +984,24 @@ function RekamSuaraContent() {
 
                   {/* Audio File Upload Fallback */}
                   <div className="p-5 border-2 border-dashed border-gray-300 hover:border-green-600 rounded-xl bg-gray-50/70 hover:bg-green-50/40 transition-all text-center">
+                    <label htmlFor="audio-file-input" className="block text-sm font-bold text-gray-800 mb-2">
+                      Pilih File Rekaman
+                    </label>
+                    <p id="audio-file-help" className="text-xs text-gray-500 mb-3">
+                      Format: MP3, M4A, WAV, OGG, WebM, AAC, OPUS (Maks. 15 MB).
+                      Jika pemilih file tidak terbuka, buka halaman ini langsung di Chrome atau Safari.
+                    </p>
                     <input
                       ref={fileInputRef}
                       type="file"
                       id="audio-file-input"
+                      aria-describedby="audio-file-help"
                       accept="audio/*,.mp3,.m4a,.wav,.ogg,.webm,.aac,.3gp,.amr,.opus"
-                      className="hidden"
+                      className="block w-full min-w-0 text-sm text-gray-700 file:mr-3 file:rounded-lg file:border file:border-gray-300 file:bg-white file:px-4 file:py-3 file:text-gray-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700"
+                      disabled={isReadingFile}
                       onChange={handleFileUpload}
                     />
-                    <label htmlFor="audio-file-input" className="cursor-pointer block space-y-2">
-                      <div className="w-12 h-12 mx-auto rounded-full bg-green-100 text-green-700 flex items-center justify-center">
-                        <FileAudio className="w-6 h-6" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-bold text-gray-800">Unggah File Audio dari HP / Komputer</p>
-                        <p className="text-xs text-gray-500 mt-0.5">Format: MP3, M4A, WAV, OGG, WebM, AAC, OPUS (Maks. 15 MB)</p>
-                      </div>
-                      <div className="pt-2">
-                        <span className="inline-flex items-center px-4 py-2 rounded-lg text-xs font-semibold bg-white border border-gray-300 text-gray-700 shadow-sm hover:bg-gray-50">
-                          <Upload className="w-4 h-4 mr-1.5 text-green-600" /> Pilih File Rekaman
-                        </span>
-                      </div>
-                    </label>
+                    {isReadingFile && <p role="status" className="mt-2 text-sm text-gray-700">Membaca file rekaman...</p>}
                   </div>
                 </div>
               )}
