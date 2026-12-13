@@ -13,6 +13,10 @@ const UPLOAD_DIR = resolve(process.env.UPLOAD_DIR || join(process.cwd(), 'public
 const MP3_CACHE_DIR = join(tmpdir(), 'tikrar-audio-mp3-cache');
 const MAX_AUDIO_BYTES = 50 * 1024 * 1024;
 const TRANSCODE_TIMEOUT_MS = 30_000;
+// On shared VPS hosts ffmpeg is often installed per-user (no root), so allow an
+// explicit path before falling back to PATH lookup.
+const FFMPEG_BIN = process.env.FFMPEG_PATH?.trim() || 'ffmpeg';
+let ffmpegMissingLogged = false;
 
 const AUDIO_CONTENT_TYPES: Record<string, string> = {
   mp3: 'audio/mpeg',
@@ -131,7 +135,7 @@ async function transcodeToMp3(sourceBytes: Uint8Array<ArrayBuffer>): Promise<Uin
   try {
     await writeFile(inputPath, sourceBytes);
     await execFileAsync(
-      'ffmpeg',
+      FFMPEG_BIN,
       [
         '-hide_banner',
         '-loglevel',
@@ -160,6 +164,10 @@ async function transcodeToMp3(sourceBytes: Uint8Array<ArrayBuffer>): Promise<Uin
     return mp3Bytes;
   } catch (err: any) {
     if (err?.code === 'ENOENT') {
+      if (!ffmpegMissingLogged) {
+        ffmpegMissingLogged = true;
+        console.warn(`Audio proxy: ffmpeg not found (${FFMPEG_BIN}); MP3 fallback disabled.`);
+      }
       return null;
     }
     console.error('Audio proxy MP3 transcode failed:', err?.message || err);
