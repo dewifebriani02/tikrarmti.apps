@@ -56,6 +56,8 @@ function RekamSuaraContent() {
   // Name of the in-app browser (WhatsApp/Instagram/...) the page was opened in, if any.
   // Their WebViews often refuse the microphone even when the phone setting allows it.
   const [inAppBrowser, setInAppBrowser] = useState<string | null>(null);
+  const [isAndroid, setIsAndroid] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   useEffect(() => {
     const ua = navigator.userAgent || '';
@@ -69,7 +71,39 @@ function RekamSuaraContent() {
     ];
     const match = known.find(([re]) => re.test(ua));
     setInAppBrowser(match ? match[1] : null);
+    setIsAndroid(/Android/i.test(ua));
   }, []);
+
+  // In-app browsers (WhatsApp/Instagram WebViews) often do nothing at all when the file
+  // picker or microphone is tapped, with no error shown. The reliable escape is a real
+  // browser: on Android an intent URL hands the current page straight to Chrome.
+  const openCurrentPageInChrome = () => {
+    const url = window.location.href;
+    const target = url.replace(/^https?:\/\//, '');
+    window.location.href = `intent://${target}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+  };
+
+  const copyPageLink = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 3000);
+    } catch {
+      setError(`Salin link ini lalu buka di Chrome/Safari: ${url}`);
+    }
+  };
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -696,6 +730,19 @@ function RekamSuaraContent() {
       (existingSubmission?.selectionStatus && existingSubmission.selectionStatus !== 'pending')) &&
     !existingSubmission?.needsRevision;
 
+  const renderOpenInChromeActions = () => (
+    <div className="flex flex-col sm:flex-row gap-2 pt-1">
+      {isAndroid && (
+        <Button type="button" onClick={openCurrentPageInChrome} className="flex-1 bg-green-700 hover:bg-green-800 text-white font-semibold">
+          Buka di Chrome
+        </Button>
+      )}
+      <Button type="button" onClick={copyPageLink} variant="outline" className="flex-1 font-semibold">
+        {linkCopied ? 'Link Tersalin' : 'Salin Link Halaman Ini'}
+      </Button>
+    </div>
+  );
+
   const renderDeleteControl = () => {
     if (confirmingDelete) {
       return (
@@ -865,6 +912,7 @@ function RekamSuaraContent() {
                 <p className="text-xs font-semibold text-green-800">
                   💡 Solusi Mudah: Rekam suara Ukhti menggunakan aplikasi Perekam Suara bawaan HP (Voice Recorder), lalu klik tombol <strong>&quot;Pilih File Rekaman&quot;</strong> di bawah ini untuk mengunggah.
                 </p>
+                {renderOpenInChromeActions()}
               </AlertDescription>
             </Alert>
           )}
@@ -920,10 +968,12 @@ function RekamSuaraContent() {
                   <AlertCircle className="h-4 w-4 text-amber-600" />
                   <AlertDescription>
                     <p className="text-xs text-amber-800 leading-relaxed">
-                      Halaman ini dibuka dari aplikasi <strong>{inAppBrowser}</strong>, yang sering tidak bisa memakai mikrofon.
-                      Jika rekaman gagal, salin link lalu buka di <strong>Chrome</strong> atau <strong>Safari</strong>, atau rekam dengan
-                      perekam suara bawaan HP lalu pilih <strong>&quot;Pilih File Rekaman&quot;</strong>.
+                      Halaman ini dibuka dari aplikasi <strong>{inAppBrowser}</strong>, yang sering tidak bisa memakai mikrofon
+                      dan tidak bisa membuka pemilih file (tombol &quot;Pilih File Rekaman&quot; tidak bereaksi).
+                      Buka halaman ini di <strong>Chrome</strong> atau <strong>Safari</strong> untuk merekam langsung,
+                      atau rekam dengan perekam suara bawaan HP lalu pilih <strong>&quot;Pilih File Rekaman&quot;</strong> di sana.
                     </p>
+                    {renderOpenInChromeActions()}
                   </AlertDescription>
                 </Alert>
               )}
@@ -1002,6 +1052,11 @@ function RekamSuaraContent() {
                       onChange={handleFileUpload}
                     />
                     {isReadingFile && <p role="status" className="mt-2 text-sm text-gray-700">Membaca file rekaman...</p>}
+                    <p className="text-xs text-gray-500 mt-3">
+                      Tombol di atas tidak membuka apa-apa? Ukhti kemungkinan membuka halaman ini dari dalam aplikasi
+                      WhatsApp/Instagram. Salin link lalu buka di <strong>Chrome</strong> atau <strong>Safari</strong>.
+                    </p>
+                    {renderOpenInChromeActions()}
                   </div>
                 </div>
               )}
@@ -1063,7 +1118,7 @@ function RekamSuaraContent() {
               <div className="bg-blue-50 p-4 rounded-lg text-sm space-y-2 border border-blue-100">
                 <p className="font-semibold text-blue-900">Petunjuk:</p>
                 <ul className="list-disc list-inside space-y-1 text-blue-800 text-xs sm:text-sm">
-                  <li>Klik <strong>&quot;Mulai Merekam Langsung&quot;</strong> dan izinkan akses mikrofon di browser, ATAU gunakan <strong>&quot;Pilih File Rekaman&quot;</strong> jika menggunakan aplikasi perekam suara bawaan HP.</li>
+                  <li>Klik <strong>&quot;Mulai Merekam Langsung&quot;</strong> dan izinkan akses mikrofon di browser, ATAU gunakan <strong>&quot;Pilih File Rekaman&quot;</strong> jika menggunakan aplikasi perekam suara bawaan HP. Jika tombol tidak bereaksi sama sekali, halaman ini sedang dibuka dari dalam WhatsApp/Instagram — salin linknya lalu buka di <strong>Chrome/Safari</strong>.</li>
                   <li>Bacakan <strong>QS. Al-Fath ayat 29</strong> dengan tartil dan jelas.</li>
                   <li>Dengarkan hasil rekaman minimal 3 kali sebelum mengirim.</li>
                   <li>Setelah yakin, klik <strong>&quot;Kirim Rekaman&quot;</strong>.</li>
