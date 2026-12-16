@@ -1,13 +1,39 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Loader2 } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Loader2, Gauge } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { prepareAudioBlob, audioDownloadName } from '@/lib/audio-playback';
 
 interface SafeAudioPlayerProps {
   src: string;
   className?: string;
+}
+
+const PLAYBACK_RATES = [1, 1.25, 1.5, 2] as const;
+const PLAYBACK_RATE_STORAGE_KEY = 'mti_audio_playback_rate';
+
+function readStoredPlaybackRate(): number {
+  if (typeof window === 'undefined') return 1;
+  try {
+    const raw = window.localStorage.getItem(PLAYBACK_RATE_STORAGE_KEY);
+    const parsed = raw ? Number(raw) : NaN;
+    if ((PLAYBACK_RATES as readonly number[]).includes(parsed)) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage access errors in private/restricted browsers
+  }
+  return 1;
+}
+
+function storePlaybackRate(rate: number): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PLAYBACK_RATE_STORAGE_KEY, String(rate));
+  } catch {
+    // Ignore storage access errors
+  }
 }
 
 function browserCanPlayAudio(mime: string): boolean {
@@ -33,8 +59,35 @@ function AudioSource({ src, className }: SafeAudioPlayerProps) {
   const [playbackFailed, setPlaybackFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [forceMp3, setForceMp3] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState<number>(() => readStoredPlaybackRate());
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const isProxiedSource = /^https?:\/\//i.test(src) || src.startsWith('/uploads/');
+
+  const applyPlaybackRate = useCallback((el: HTMLAudioElement | null, rate: number) => {
+    if (!el) return;
+    el.defaultPlaybackRate = rate;
+    el.playbackRate = rate;
+    // Keep natural pitch at faster speeds so tajweed/makhraj stays clear
+    const mediaEl = el as HTMLAudioElement & {
+      preservesPitch?: boolean;
+      mozPreservesPitch?: boolean;
+      webkitPreservesPitch?: boolean;
+    };
+    if ('preservesPitch' in mediaEl) mediaEl.preservesPitch = true;
+    if ('mozPreservesPitch' in mediaEl) mediaEl.mozPreservesPitch = true;
+    if ('webkitPreservesPitch' in mediaEl) mediaEl.webkitPreservesPitch = true;
+  }, []);
+
+  useEffect(() => {
+    applyPlaybackRate(audioRef.current, playbackRate);
+  }, [playbackRate, audio?.url, applyPlaybackRate]);
+
+  const handleSelectPlaybackRate = (rate: number) => {
+    setPlaybackRate(rate);
+    storePlaybackRate(rate);
+    applyPlaybackRate(audioRef.current, rate);
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -144,14 +197,62 @@ function AudioSource({ src, className }: SafeAudioPlayerProps) {
 
   return (
     <div className={cn('w-full', className)}>
-      <audio src={audio.url} controls preload="metadata" onError={handleAudioError}
-        className="w-full focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-lg min-h-[54px]" />
+      <audio
+        ref={audioRef}
+        src={audio.url}
+        controls
+        preload="metadata"
+        onError={handleAudioError}
+        onLoadedMetadata={(e) => applyPlaybackRate(e.currentTarget, playbackRate)}
+        onPlay={(e) => applyPlaybackRate(e.currentTarget, playbackRate)}
+        onRateChange={(e) => {
+          const currentRate = e.currentTarget.playbackRate;
+          if (currentRate > 0 && currentRate !== playbackRate) {
+            setPlaybackRate(currentRate);
+            if ((PLAYBACK_RATES as readonly number[]).includes(currentRate)) {
+              storePlaybackRate(currentRate);
+            }
+          }
+        }}
+        className="w-full focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-lg min-h-[54px]"
+      />
       {playbackFailed && <p role="alert" className="mt-2 text-xs text-amber-700">
         Rekaman tidak bisa diputar di browser ini. Unduh lalu coba pemutar audio di HP atau browser lain.
       </p>}
-      <a href={audio.url} download={audio.filename} className="mt-2 inline-block text-xs font-semibold underline">
-        Unduh rekaman
-      </a>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="group"
+          aria-label="Kecepatan putar audio"
+          className="inline-flex items-center gap-1"
+        >
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-600 mr-0.5">
+            <Gauge className="w-3.5 h-3.5 text-emerald-700" />
+            Kecepatan:
+          </span>
+          {PLAYBACK_RATES.map((rate) => {
+            const isActive = playbackRate === rate;
+            return (
+              <button
+                key={rate}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => handleSelectPlaybackRate(rate)}
+                className={cn(
+                  'px-2 py-0.5 rounded-md text-xs font-bold transition-colors border cursor-pointer',
+                  isActive
+                    ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
+                    : 'bg-white text-gray-700 border-gray-200 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800'
+                )}
+              >
+                {rate}x
+              </button>
+            );
+          })}
+        </div>
+        <a href={audio.url} download={audio.filename} className="text-xs font-semibold underline text-gray-700 hover:text-gray-900">
+          Unduh rekaman
+        </a>
+      </div>
     </div>
   );
 }

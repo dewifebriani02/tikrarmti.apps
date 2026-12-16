@@ -85,7 +85,7 @@ export function AdminVoiceRecorder({ onAudioReady, existingAudioUrl }: AdminVoic
 
   return (
     <div className="border border-gray-200 rounded-xl p-4 bg-gray-50">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center space-x-3">
           <div className="p-2 bg-emerald-100 rounded-full text-emerald-600">
             <Mic className="h-5 w-5" />
@@ -107,9 +107,9 @@ export function AdminVoiceRecorder({ onAudioReady, existingAudioUrl }: AdminVoic
             </Button>
           </div>
         ) : audioUrl ? (
-          <div className="flex items-center space-x-2">
-            <SafeAudioPlayer src={audioUrl} className="h-8 w-48 sm:w-64" />
-            <Button size="icon" variant="ghost" className="text-red-500 hover:text-red-700 hover:bg-red-50" onClick={deleteRecording}>
+          <div className="flex items-start space-x-2 w-full sm:w-auto">
+            <SafeAudioPlayer src={audioUrl} className="flex-1 sm:w-72" />
+            <Button size="icon" variant="ghost" className="text-red-500 hover:text-red-700 hover:bg-red-50 shrink-0 mt-1" onClick={deleteRecording}>
               <Trash2 className="h-4 w-4" />
             </Button>
           </div>
