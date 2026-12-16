@@ -3,24 +3,19 @@
 import React from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { 
-  ArrowRightLeft, 
-  Calendar, 
-  FileText, 
-  Award, 
-  Clock, 
-  Sparkles, 
-  ChevronRight, 
-  BookOpen, 
-  CheckCircle2,
+import {
+  ArrowRightLeft,
+  Calendar,
+  Award,
+  Sparkles,
   GraduationCap,
   ClipboardList,
   Layers,
-  Send
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { useFormSettings } from '@/hooks/useFormSettings';
+import { isWibDatePassed, isWibDateStarted } from '@/lib/utils/date-helpers';
 
-export type DashboardPhase = 
+export type DashboardPhase =
   | 'pendaftaran'
   | 'daftar_ulang'
   | 'pekan_1_tashih'
@@ -36,6 +31,7 @@ interface DynamicActionBannerProps {
   isRegisteredTikrar: boolean;
   hasPhase3Complete: boolean;
   daftarUlangData?: any;
+  registration?: any;
   onOpenScheduleOptions: () => void;
   onOpenSitIn: () => void;
   onOpenTransfer: () => void;
@@ -50,33 +46,65 @@ export function DynamicActionBanner({
   isRegisteredTikrar,
   hasPhase3Complete,
   daftarUlangData,
+  registration,
   onOpenScheduleOptions,
   onOpenSitIn,
   onOpenTransfer,
   onOpenExam,
 }: DynamicActionBannerProps) {
-  // Cek apakah masa pendaftaran / onboarding batch ini masih aktif
+  const { settings: formSettings } = useFormSettings();
+
+  // Cek apakah masa pendaftaran batch ini masih aktif (WIB)
   const isBatchRegistrationOpen = React.useMemo(() => {
     if (!activeBatch) return false;
     if (activeBatch.status === 'closed' || activeBatch.status === 'completed') return false;
 
-    const now = new Date();
     if (activeBatch.registration_end_date) {
-      const match = String(activeBatch.registration_end_date).match(/^(\d{4}-\d{2}-\d{2})/);
-      const deadlineStr = match ? `${match[1]}T23:59:59+07:00` : activeBatch.registration_end_date;
-      const deadline = new Date(deadlineStr);
-
+      const notEnded = !isWibDatePassed(activeBatch.registration_end_date);
       if (activeBatch.registration_start_date) {
-        const matchStart = String(activeBatch.registration_start_date).match(/^(\d{4}-\d{2}-\d{2})/);
-        const startStr = matchStart ? `${matchStart[1]}T00:00:00+07:00` : activeBatch.registration_start_date;
-        const start = new Date(startStr);
-        return now >= start && now <= deadline;
+        return isWibDateStarted(activeBatch.registration_start_date) && notEnded;
       }
-      return now <= deadline;
+      return notEnded;
     }
 
     return activeBatch.status === 'open';
   }, [activeBatch]);
+
+  // Batch target untuk cek jadwal daftar ulang (gunakan batch milik pendaftaran jika berbeda)
+  const reEnrollBatch = registration?.batch || activeBatch;
+
+  // Cek apakah masa daftar ulang SUDAH dimulai & belum berakhir (WIB)
+  const isReEnrollmentOpen = React.useMemo(() => {
+    if (!reEnrollBatch) return false;
+    if (reEnrollBatch.status === 'closed' || reEnrollBatch.status === 'completed') return false;
+
+    // Wajib ada tanggal mulai daftar ulang dan sudah memasuki tanggal tersebut (WIB)
+    if (!reEnrollBatch.re_enrollment_date || !isWibDateStarted(reEnrollBatch.re_enrollment_date)) {
+      return false;
+    }
+
+    // Pengumuman seleksi juga harus sudah dimulai (jika diset)
+    if (reEnrollBatch.selection_result_date && !isWibDateStarted(reEnrollBatch.selection_result_date)) {
+      return false;
+    }
+
+    // Jika kelas perdana sudah lewat, masa daftar ulang sudah selesai
+    if (reEnrollBatch.opening_class_date && isWibDatePassed(reEnrollBatch.opening_class_date)) {
+      return false;
+    }
+
+    return true;
+  }, [reEnrollBatch]);
+
+  // Hanya thalibah yang sudah dinyatakan lolos seleksi (bukan Pra-Tikrar / pending / tidak lulus)
+  const isEligibleForDaftarUlang = React.useMemo(() => {
+    if (!registration) return false;
+    const isPraTikrar =
+      registration.selection_status === 'waitlist' ||
+      registration.program?.class_type === 'pra_tahfidz';
+    if (isPraTikrar) return false;
+    return registration.selection_status === 'selected';
+  }, [registration]);
 
   // Determine current active lifecycle phase
   const phase: DashboardPhase | null = React.useMemo(() => {
@@ -87,9 +115,12 @@ export function DynamicActionBanner({
     }
 
     // 2. Jika terdaftar tapi belum menyelesaikan daftar ulang:
-    // Hanya tagih daftar ulang jika masa pendaftaran / onboarding batch tersebut MASIH BUKA
+    // Hanya tampilkan tombol daftar ulang jika masa daftar ulang SUDAH mulai (re_enrollment_date),
+    // formulir daftar ulang dipublikasikan, dan thalibah sudah lolos seleksi.
     if (!hasPhase3Complete) {
-      return isBatchRegistrationOpen ? 'daftar_ulang' : null;
+      return isReEnrollmentOpen && isEligibleForDaftarUlang && formSettings.daftar_ulang
+        ? 'daftar_ulang'
+        : null;
     }
 
     // Jika batch sudah selesai/closed, tidak perlu banner aksi KBM
@@ -114,11 +145,24 @@ export function DynamicActionBanner({
 
     // 6. Week 11+: Masa Ujian Akhir & Pendaftaran Batch Berikutnya
     return 'ujian_akhir_next_batch';
-  }, [hasRegistered, hasPhase3Complete, currentWeek, isBatchRegistrationOpen, activeBatch?.status]);
+  }, [
+    hasRegistered,
+    hasPhase3Complete,
+    currentWeek,
+    isBatchRegistrationOpen,
+    isReEnrollmentOpen,
+    isEligibleForDaftarUlang,
+    formSettings.daftar_ulang,
+    activeBatch?.status,
+  ]);
 
   if (!phase) {
     return null;
   }
+
+  const daftarUlangHref = reEnrollBatch?.id
+    ? `/daftar-ulang?batchId=${reEnrollBatch.id}`
+    : '/daftar-ulang';
 
   return (
     <div className="max-w-6xl mx-auto w-full px-4 md:px-8 mb-6">
@@ -184,7 +228,7 @@ export function DynamicActionBanner({
             </div>
           </div>
           <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-            <Link href="/daftar-ulang" className="w-full sm:w-auto">
+            <Link href={daftarUlangHref} className="w-full sm:w-auto">
               <Button className="w-full sm:w-auto bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shadow-sm text-xs sm:text-sm">
                 Selesaikan Daftar Ulang &rarr;
               </Button>

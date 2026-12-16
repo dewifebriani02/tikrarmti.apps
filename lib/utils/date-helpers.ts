@@ -4,6 +4,89 @@
  */
 
 /**
+ * Extract the WIB (Asia/Jakarta) calendar date key ("YYYY-MM-DD") from a date or ISO timestamp string.
+ * - Pure date strings ("2026-12-27") are returned as-is.
+ * - UTC midnight date strings ("2026-12-27T00:00:00Z" / ".000Z") keep their YYYY-MM-DD date part.
+ * - Full timestamps with non-midnight time or timezone offset (e.g. "2026-12-26T17:01:00.000Z" or
+ *   "2026-12-27T00:01:00+07:00") are converted to Asia/Jakarta calendar date so WIB dates never shift by 1 day.
+ */
+export function getWibDateKey(dateStr: string | Date | null | undefined): string | null {
+  if (!dateStr) return null;
+
+  if (dateStr instanceof Date) {
+    if (isNaN(dateStr.getTime())) return null;
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(dateStr);
+  }
+
+  const trimmed = String(dateStr).trim();
+  if (!trimmed) return null;
+
+  // Date-only string (e.g. from Postgres DATE column)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+
+  // Exact UTC midnight string (legacy DATE serialization)
+  const utcMidnightMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?Z$/);
+  if (utcMidnightMatch) {
+    return utcMidnightMatch[1];
+  }
+
+  // Normalize Postgres space-separated timestamps like "2026-12-27 00:01:00+07"
+  let normalized = trimmed;
+  if (normalized.includes(' ') && !normalized.includes('T')) {
+    normalized = normalized.replace(' ', 'T');
+  }
+  if (/[+-]\d{2}$/.test(normalized)) {
+    normalized = `${normalized}:00`;
+  }
+
+  const parsed = new Date(normalized);
+  if (!isNaN(parsed.getTime())) {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(parsed);
+  }
+
+  const fallbackMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+  return fallbackMatch ? fallbackMatch[1] : null;
+}
+
+/**
+ * Returns true if the start of the given WIB calendar date (00:00:00+07:00) has been reached.
+ */
+export function isWibDateStarted(
+  dateStr: string | Date | null | undefined,
+  now: Date = new Date()
+): boolean {
+  const key = getWibDateKey(dateStr);
+  if (!key) return false;
+  const startWib = new Date(`${key}T00:00:00+07:00`);
+  return now >= startWib;
+}
+
+/**
+ * Returns true if the end of the given WIB calendar date (23:59:59.999+07:00) has passed.
+ */
+export function isWibDatePassed(
+  dateStr: string | Date | null | undefined,
+  now: Date = new Date()
+): boolean {
+  const key = getWibDateKey(dateStr);
+  if (!key) return false;
+  const endWib = new Date(`${key}T23:59:59.999+07:00`);
+  return now > endWib;
+}
+
+/**
  * Convert ISO date string to Date object for display purposes
  * @param dateString - ISO date string (from database DATE or TIMESTAMP column)
  * @returns Date object for formatting
@@ -17,17 +100,18 @@
  * ensuring the date displays correctly (e.g., "2026-01-01" → "1 Januari 2026", not "31 Desember 2025")
  */
 function toWIBDate(dateString: string): Date {
-  // Parse the date string to get year, month, day
-  // dateString could be "2026-01-01" or "2026-01-01T00:00:00Z"
-  const date = new Date(dateString);
+  const key = getWibDateKey(dateString);
+  if (key) {
+    const [year, month, day] = key.split('-').map(Number);
+    return new Date(year, month - 1, day);
+  }
 
-  // Use UTC components to get the actual date from the database
+  // Fallback for non-standard strings
+  const date = new Date(dateString);
   const year = date.getUTCFullYear();
   const month = date.getUTCMonth();
   const day = date.getUTCDate();
 
-  // Create a new Date object representing midnight local time on that date
-  // This ensures that when we call getDate(), getMonth(), etc., we get the correct values
   return new Date(year, month, day);
 }
 

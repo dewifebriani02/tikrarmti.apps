@@ -134,25 +134,17 @@ export default function DashboardContent() {
 
   // Available batches derived from active batch, admin batches, and user registrations
   const availableBatches = useMemo(() => {
-    const batchesMap = new Map<string, { id: string; name: string; first_week_start_date?: string; start_date?: string; status?: string }>();
+    const batchesMap = new Map<string, any>();
     if (activeBatch) {
       batchesMap.set(activeBatch.id, {
-        id: activeBatch.id,
-        name: activeBatch.name,
-        first_week_start_date: activeBatch.first_week_start_date,
-        start_date: activeBatch.start_date,
-        status: activeBatch.status
+        ...activeBatch,
       });
     }
     if (canSeeAdminStats && adminBatches && adminBatches.length > 0) {
       adminBatches.forEach(b => {
         if (!batchesMap.has(b.id)) {
           batchesMap.set(b.id, {
-            id: b.id,
-            name: b.name,
-            first_week_start_date: b.first_week_start_date,
-            start_date: b.start_date,
-            status: b.status
+            ...b,
           });
         }
       });
@@ -162,6 +154,7 @@ export default function DashboardContent() {
         if (reg.batch_id && !batchesMap.has(reg.batch_id)) {
           const b = reg.batch as any;
           batchesMap.set(reg.batch_id, {
+            ...(b || {}),
             id: reg.batch_id,
             name: (reg as any).batch_name || b?.name || `Batch (Dari Pendaftaran)`,
             first_week_start_date: b?.first_week_start_date,
@@ -1375,6 +1368,7 @@ export default function DashboardContent() {
         isRegisteredTikrar={hasRegisteredTikrar}
         hasPhase3Complete={hasPhase3}
         daftarUlangData={daftarUlangData}
+        registration={matchingRegistration}
         onOpenScheduleOptions={() => setIsScheduleOptionsOpen(true)}
         onOpenSitIn={() => setIsSitInModalOpen(true)}
         onOpenTransfer={() => setIsTransferModalOpen(true)}

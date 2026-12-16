@@ -19,7 +19,7 @@ import { Pendaftaran } from '@/types/database';
 import { ExamEligibility } from '@/types/exam';
 import { TimelineItem, TimelineItemWithStatus } from '@/components/TimelineMilestone';
 import { useBatchTimeline } from '@/hooks/useBatchTimeline';
-import { formatFullDateIndo, formatDateIndo, getDayNameIndo, toHijri } from '@/lib/utils/date-helpers';
+import { formatFullDateIndo, formatDateIndo, getDayNameIndo, toHijri, isWibDateStarted, isWibDatePassed, getWibDateKey } from '@/lib/utils/date-helpers';
 import { getRoleRank, ROLE_RANKS, isStaff } from '@/lib/roles';
 import { cn } from '@/lib/utils';
 import { getRequiredSelectionExam, isNoSelectionExamJuz } from '@/lib/exam-utils';
@@ -379,14 +379,7 @@ export default function PerjalananSaya() {
     const oralSubmittedRegistration = batchRegistrations.find(reg => !!(reg as any)?.oral_submission_url);
     const registration = (approvedRegistration || revisionRegistration || oralSubmittedRegistration || batchRegistrations[0]) as TikrarRegistration;
 
-    const showSelectionResult = (() => {
-      if (!batch?.selection_result_date) return false;
-      const today = new Date();
-      const announcementDate = new Date(batch.selection_result_date);
-      today.setHours(0, 0, 0, 0);
-      announcementDate.setHours(0, 0, 0, 0);
-      return today >= announcementDate;
-    })();
+    const showSelectionResult = isWibDateStarted(batch?.selection_result_date);
 
     const displaySelectionStatus = showSelectionResult ? (registration?.selection_status || 'pending') : 'pending';
     const displayStatus = showSelectionResult ? (registration?.status || 'pending') : 'pending';
@@ -482,35 +475,16 @@ export default function PerjalananSaya() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const getIsDatePassed = (dateStr: string | null | undefined) => {
-      if (!dateStr) return false;
-      const dateMatch = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
-      if (!dateMatch) return false;
-      
-      const yyyymmdd = dateMatch[1];
-      const deadlineWIB = new Date(`${yyyymmdd}T23:59:59+07:00`);
-      const now = new Date();
-      return now > deadlineWIB;
-    };
+    const getIsDatePassed = (dateStr: string | null | undefined) => isWibDatePassed(dateStr);
 
-    const getIsDateStarted = (dateStr: string | null | undefined) => {
-      if (!dateStr) return false;
-      const dateMatch = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
-      if (!dateMatch) return false;
-      
-      const yyyymmdd = dateMatch[1];
-      const startWIB = new Date(`${yyyymmdd}T00:00:00+07:00`);
-      const now = new Date();
-      return now >= startWIB;
-    };
+    const getIsDateStarted = (dateStr: string | null | undefined) => isWibDateStarted(dateStr);
 
     const formatDateShort = (dateStr: string | null | undefined) => {
-      if (!dateStr) return '';
-      const dateMatch = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
-      if (!dateMatch) return '';
-      const d = new Date(dateMatch[1]);
+      const key = getWibDateKey(dateStr);
+      if (!key) return '';
+      const [, monthStr, dayStr] = key.split('-');
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-      return `${d.getDate()} ${months[d.getMonth()]}`;
+      return `${parseInt(dayStr, 10)} ${months[parseInt(monthStr, 10) - 1]}`;
     };
 
     const formatDateRangeShort = (startStr: string | null | undefined, endStr: string | null | undefined) => {
@@ -615,7 +589,7 @@ export default function PerjalananSaya() {
         ]
       },
       { 
-        id: 3, name: 'Daftar Ulang', status: (!isSelectionDone || (!isSelectionPassed && registrationStatus?.selectionStatus !== 'waitlist')) ? 'future' : (isReEnrollmentDoneByDate ? 'completed' : (isSelectionDoneByDate ? 'current' : 'future')), 
+        id: 3, name: 'Daftar Ulang', status: (!isSelectionDone || (!isSelectionPassed && registrationStatus?.selectionStatus !== 'waitlist')) ? 'future' : (isReEnrollmentDoneByDate ? 'completed' : (isReEnrollmentStarted ? 'current' : 'future')), 
         desc: batch?.re_enrollment_date ? `Mulai ${formatDateIndo(batch.re_enrollment_date)}` : 'Akad & Pasangan', 
         icon: <CheckCircle className="w-4 h-4" />,
         subPhases: [
@@ -693,7 +667,7 @@ export default function PerjalananSaya() {
             reviewType: hasPartner ? 'pairing' : null,
             isLocked: !hasAkad || (!isPraTikrar && !isJuz30 && !hasWritten),
             isTestAction: !isPraTikrar && hasAkad && (isPraTikrar || isJuz30 || hasWritten) && !(hasHalaqah && hasPartnerSelection),
-            isTestDisabled: !hasAkad || (!isPraTikrar && !isJuz30 && !hasWritten) || isReEnrollmentDoneByDate,
+            isTestDisabled: !hasAkad || (!isPraTikrar && !isJuz30 && !hasWritten) || !isReEnrollmentStarted || isReEnrollmentDoneByDate,
             testUrl: `/pilih-pasangan?batchId=${batchId}`,
             isEditAction: !isPraTikrar && hasAkad && hasHalaqah && hasPartnerSelection,
             isEditDisabled: isReEnrollmentDoneByDate || isPartnerSubmitted,

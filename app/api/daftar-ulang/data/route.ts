@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { ApiResponses } from '@/lib/api-responses'
+import { formatDateIndo, isWibDateStarted } from '@/lib/utils/date-helpers'
 
 
 export async function GET(request: NextRequest) {
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from('pendaftaran_tikrar_tahfidz')
-      .select('*, batch:batches(opening_class_date)')
+      .select('*, batch:batches(opening_class_date, re_enrollment_date, selection_result_date)')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
 
@@ -47,6 +48,39 @@ export async function GET(request: NextRequest) {
     // Jika user belum lulus seleksi tapi sudah memiliki submission Akad, izinkan lanjut pilih halaqah
     if (!isPassed && !existingSubmission) {
       return ApiResponses.error('FORBIDDEN', 'Pendaftaran Ukhti belum lulus seleksi', undefined, 403)
+    }
+
+    const { data: userProfile } = await supabase
+      .from('users')
+      .select('role, roles')
+      .eq('id', user.id)
+      .maybeSingle()
+    const isAdmin =
+      userProfile?.role === 'admin' ||
+      userProfile?.role === 'super_admin' ||
+      (Array.isArray(userProfile?.roles) &&
+        (userProfile.roles.includes('admin') || userProfile.roles.includes('super_admin')))
+
+    const regBatch = Array.isArray((registration as any).batch)
+      ? (registration as any).batch[0]
+      : (registration as any).batch
+
+    if (!isAdmin && regBatch?.selection_result_date && !isWibDateStarted(regBatch.selection_result_date)) {
+      return ApiResponses.error(
+        'FORBIDDEN',
+        `Pengumuman seleksi belum dibuka. Hasil seleksi akan diumumkan pada tanggal ${formatDateIndo(regBatch.selection_result_date)}`,
+        undefined,
+        403
+      )
+    }
+
+    if (!isAdmin && regBatch?.re_enrollment_date && !isWibDateStarted(regBatch.re_enrollment_date)) {
+      return ApiResponses.error(
+        'FORBIDDEN',
+        `Daftar ulang belum dibuka. Daftar ulang akan dimulai pada tanggal ${formatDateIndo(regBatch.re_enrollment_date)}`,
+        undefined,
+        403
+      )
     }
 
     batchId = registration.batch_id

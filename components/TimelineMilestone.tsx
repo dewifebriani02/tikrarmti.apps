@@ -12,7 +12,7 @@ import {
   FileText
 } from 'lucide-react';
 import { cn, parseAkadFiles } from '@/lib/utils';
-import { formatDateIndo } from '@/lib/utils/date-helpers';
+import { formatDateIndo, isWibDateStarted } from '@/lib/utils/date-helpers';
 import { getRequiredSelectionExam } from '@/lib/exam-utils';
 
 export interface TimelineItem {
@@ -46,16 +46,7 @@ interface TimelineMilestoneProps {
   batch?: any;
 }
 
-const getIsDateStarted = (dateStr: string | null | undefined) => {
-  if (!dateStr) return false;
-  const dateMatch = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (!dateMatch) return false;
-
-  const yyyymmdd = dateMatch[1];
-  const startWIB = new Date(`${yyyymmdd}T00:00:00+07:00`);
-  const now = new Date();
-  return now >= startWIB;
-};
+const getIsDateStarted = (dateStr: string | null | undefined) => isWibDateStarted(dateStr);
 
 export const TimelineMilestone: React.FC<TimelineMilestoneProps> = ({
   timelineData,

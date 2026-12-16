@@ -19,6 +19,7 @@ const parseDonationAmount = (value: string | number | null | undefined): number 
   return digits ? Number(digits) : null
 }
 import { revalidatePath } from 'next/cache'
+import { formatDateIndo, isWibDateStarted } from '@/lib/utils/date-helpers'
 
 export interface DaftarUlangFormData {
   // Confirmed data from registration
@@ -65,7 +66,7 @@ export async function saveDaftarUlangDraftImpl(
   // 2. Verify registration belongs to user and is selected
   const { data: registration, error: regError } = await supabase
     .from('pendaftaran_tikrar_tahfidz')
-    .select('id, user_id, batch_id, selection_status')
+    .select('id, user_id, batch_id, selection_status, batch:batches(selection_result_date, re_enrollment_date)')
     .eq('id', registrationId)
     .single()
 
@@ -75,6 +76,14 @@ export async function saveDaftarUlangDraftImpl(
 
   if (registration.selection_status !== 'selected') {
     return { success: false, error: 'Ukhti belum lolos seleksi.' }
+  }
+
+  const draftBatch = Array.isArray((registration as any).batch) ? (registration as any).batch[0] : (registration as any).batch
+  if (draftBatch?.selection_result_date && !isWibDateStarted(draftBatch.selection_result_date)) {
+    return { success: false, error: `Pengumuman seleksi belum dibuka. Hasil seleksi akan diumumkan pada ${formatDateIndo(draftBatch.selection_result_date)}.` }
+  }
+  if (draftBatch?.re_enrollment_date && !isWibDateStarted(draftBatch.re_enrollment_date)) {
+    return { success: false, error: `Daftar ulang belum dibuka. Daftar ulang akan dimulai pada ${formatDateIndo(draftBatch.re_enrollment_date)}.` }
   }
 
   try {
@@ -220,7 +229,7 @@ export async function submitDaftarUlangImpl(
       backup_time_slot,
       wa_phone,
       address,
-      batch:batches(name, min_exam_score)
+      batch:batches(name, min_exam_score, selection_result_date, re_enrollment_date)
     `)
     .eq('id', registrationId)
     .single()
@@ -231,6 +240,14 @@ export async function submitDaftarUlangImpl(
 
   if (registration.selection_status !== 'selected') {
     return { success: false, error: 'Ukhti belum lolos seleksi.' }
+  }
+
+  const submitBatch = Array.isArray((registration as any).batch) ? (registration as any).batch[0] : (registration as any).batch
+  if (submitBatch?.selection_result_date && !isWibDateStarted(submitBatch.selection_result_date)) {
+    return { success: false, error: `Pengumuman seleksi belum dibuka. Hasil seleksi akan diumumkan pada ${formatDateIndo(submitBatch.selection_result_date)}.` }
+  }
+  if (submitBatch?.re_enrollment_date && !isWibDateStarted(submitBatch.re_enrollment_date)) {
+    return { success: false, error: `Daftar ulang belum dibuka. Daftar ulang akan dimulai pada ${formatDateIndo(submitBatch.re_enrollment_date)}.` }
   }
 
   // 3. Validate required fields

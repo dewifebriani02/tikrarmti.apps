@@ -12,6 +12,7 @@ import { parseAkadFiles } from '@/lib/utils'
 import { isPartnerChoiceLocked } from '@/lib/partner-choice'
 import { isNoSelectionExamJuz } from '@/lib/exam-utils'
 import { useFormSettings } from '@/hooks/useFormSettings'
+import { formatDateIndo, isWibDateStarted } from '@/lib/utils/date-helpers'
 
 type Step = 'confirm' | 'pengabdian' | 'akad' | 'halaqah' | 'partner' | 'success'
 
@@ -198,6 +199,28 @@ function DaftarUlangContent() {
           return
         }
 
+        // Calculate isAdmin before date checks
+        const userRole = (user as any)?.roles?.[0] || (user as any)?.role || (user as any)?.primaryRole || null;
+        const isAdmin = userRole === 'admin' || userRole === 'super_admin' || (user as any)?.roles?.includes('admin');
+
+        // Verify if selection result date has been reached (WIB)
+        if (selectedRegistration.batch?.selection_result_date && !isAdmin) {
+          if (!isWibDateStarted(selectedRegistration.batch.selection_result_date)) {
+            toast.error(`Pengumuman seleksi belum dibuka. Daftar ulang akan tersedia setelah hasil seleksi diumumkan.`)
+            router.push('/perjalanan-saya')
+            return
+          }
+        }
+
+        // Verify if re-enrollment period has started (WIB)
+        if (selectedRegistration.batch?.re_enrollment_date && !isAdmin) {
+          if (!isWibDateStarted(selectedRegistration.batch.re_enrollment_date)) {
+            toast.error(`Daftar ulang belum dibuka. Daftar ulang akan dimulai pada ${formatDateIndo(selectedRegistration.batch.re_enrollment_date)}.`)
+            router.push('/perjalanan-saya')
+            return
+          }
+        }
+
         // Check if user has taken the written test (applies equally to new thalibah and alumni; only Juz 30A is exempt)
         const hasWritten = !!(
           selectedRegistration.exam_status === 'completed' ||
@@ -232,26 +255,6 @@ function DaftarUlangContent() {
           toast.error('Ukhti harus lulus Kuis Pemahaman Akad (nilai 100) terlebih dahulu sebelum mengisi formulir Daftar Ulang.');
           router.push('/seleksi/kuis-akad');
           return
-        }
-
-        // Calculate isAdmin
-        const userRole = (user as any)?.roles?.[0] || (user as any)?.role || (user as any)?.primaryRole || null;
-        const isAdmin = userRole === 'admin' || userRole === 'super_admin';
-
-        // Verify if selection result date has been reached
-        if (selectedRegistration.batch?.selection_result_date && !isAdmin) {
-          const now = new Date()
-          const announcementDate = new Date(selectedRegistration.batch.selection_result_date)
-          
-          // Set to start of day for comparison
-          announcementDate.setHours(0, 0, 0, 0)
-          now.setHours(0, 0, 0, 0)
-          
-          if (now < announcementDate) {
-            toast.error('Pengumuman seleksi belum dibuka. Daftar ulang akan tersedia setelah hasil seleksi diumumkan.')
-            router.push('/perjalanan-saya')
-            return
-          }
         }
 
         setRegistrationData(selectedRegistration)

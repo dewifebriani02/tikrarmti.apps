@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { formatDateIndo, isWibDateStarted } from '@/lib/utils/date-helpers'
 
 /**
  * GET /api/daftar-ulang/halaqah
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    // ===== CHECK RE-ENROLLMENT DATE =====
+    // ===== CHECK RE-ENROLLMENT DATE (WIB) =====
     // Fetch batch data to check if re-enrollment is open
     const { data: batch } = await supabase
       .from('batches')
@@ -69,46 +70,38 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    // Check if selection results have been announced
-    if (batch.selection_result_date) {
-      const now = new Date()
-      const announcementDate = new Date(batch.selection_result_date)
+    const { data: userProfile } = await supabase
+      .from('users')
+      .select('role, roles')
+      .eq('id', user.id)
+      .maybeSingle()
+    const isAdmin =
+      userProfile?.role === 'admin' ||
+      userProfile?.role === 'super_admin' ||
+      (Array.isArray(userProfile?.roles) &&
+        (userProfile.roles.includes('admin') || userProfile.roles.includes('super_admin')))
 
-      announcementDate.setHours(0, 0, 0, 0)
-      now.setHours(0, 0, 0, 0)
-
-      if (now < announcementDate) {
-        return NextResponse.json(
-          {
-            error: 'Pengumuman seleksi belum dibuka',
-            message: 'Hasil seleksi belum diumumkan'
-          },
-          { status: 403 }
-        )
-      }
+    // Check if selection results have been announced (WIB)
+    if (!isAdmin && batch.selection_result_date && !isWibDateStarted(batch.selection_result_date)) {
+      return NextResponse.json(
+        {
+          error: 'Pengumuman seleksi belum dibuka',
+          message: `Hasil seleksi akan diumumkan pada tanggal ${formatDateIndo(batch.selection_result_date)}`
+        },
+        { status: 403 }
+      )
     }
 
-    // Check if re-enrollment has started
-    if (batch.re_enrollment_date) {
-      const now = new Date()
-      const reEnrollDate = new Date(batch.re_enrollment_date)
-
-      // Set reEnrollDate to start of day (00:00:00) for comparison
-      reEnrollDate.setHours(0, 0, 0, 0)
-      now.setHours(0, 0, 0, 0)
-
-      if (now < reEnrollDate) {
-        const formattedDate = reEnrollDate.toLocaleDateString('id-ID', { day: 'numeric',
-          month: 'long',
-          year: 'numeric', timeZone: 'Asia/Jakarta' })
-        return NextResponse.json(
-          {
-            error: 'Daftar ulang belum dibuka',
-            message: `Daftar ulang akan dibuka pada tanggal ${formattedDate}`
-          },
-          { status: 403 }
-        )
-      }
+    // Check if re-enrollment has started (WIB)
+    if (!isAdmin && batch.re_enrollment_date && !isWibDateStarted(batch.re_enrollment_date)) {
+      const formattedDate = formatDateIndo(batch.re_enrollment_date)
+      return NextResponse.json(
+        {
+          error: 'Daftar ulang belum dibuka',
+          message: `Daftar ulang akan dibuka pada tanggal ${formattedDate}`
+        },
+        { status: 403 }
+      )
     }
     // ===== END CHECK RE-ENROLLMENT DATE =====
 
