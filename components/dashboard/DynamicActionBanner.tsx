@@ -13,6 +13,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { useFormSettings } from '@/hooks/useFormSettings';
+import { useAlumniRegistrationAccess } from '@/hooks/useAlumniRegistrationAccess';
 import { isWibDatePassed, isWibDateStarted } from '@/lib/utils/date-helpers';
 
 export type DashboardPhase =
@@ -53,6 +54,7 @@ export function DynamicActionBanner({
   onOpenExam,
 }: DynamicActionBannerProps) {
   const { settings: formSettings } = useFormSettings();
+  const { alumniAccess } = useAlumniRegistrationAccess(activeBatch?.id);
 
   // Cek apakah masa pendaftaran batch ini masih aktif (WIB)
   const isBatchRegistrationOpen = React.useMemo(() => {
@@ -69,6 +71,10 @@ export function DynamicActionBanner({
 
     return activeBatch.status === 'open';
   }, [activeBatch]);
+
+  const isAlumniSpecialWindowOpen = Boolean(
+    !isBatchRegistrationOpen && alumniAccess?.isAllowedByAlumniWindow
+  );
 
   // Batch target untuk cek jadwal daftar ulang (gunakan batch milik pendaftaran jika berbeda)
   const reEnrollBatch = registration?.batch || activeBatch;
@@ -109,9 +115,9 @@ export function DynamicActionBanner({
   // Determine current active lifecycle phase
   const phase: DashboardPhase | null = React.useMemo(() => {
     // 1. Jika belum terdaftar:
-    // Hanya tampilkan ajakan pendaftaran jika masa pendaftaran batch tersebut MASIH BUKA
+    // Tampilkan ajakan pendaftaran jika masa pendaftaran batch MASIH BUKA atau akses khusus alumni 24 jam aktif
     if (!hasRegistered) {
-      return isBatchRegistrationOpen ? 'pendaftaran' : null;
+      return isBatchRegistrationOpen || isAlumniSpecialWindowOpen ? 'pendaftaran' : null;
     }
 
     // 2. Jika terdaftar tapi belum menyelesaikan daftar ulang:
@@ -150,6 +156,7 @@ export function DynamicActionBanner({
     hasPhase3Complete,
     currentWeek,
     isBatchRegistrationOpen,
+    isAlumniSpecialWindowOpen,
     isReEnrollmentOpen,
     isEligibleForDaftarUlang,
     formSettings.daftar_ulang,
@@ -172,34 +179,49 @@ export function DynamicActionBanner({
       {phase === 'pendaftaran' && (
         <div className="bg-gradient-to-r from-emerald-50/95 via-green-50/80 to-teal-50/90 border border-emerald-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-emerald-700 text-white flex items-center justify-center shadow-md shadow-emerald-700/20 shrink-0">
+            <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-2xl text-white flex items-center justify-center shadow-md shrink-0 ${
+              isAlumniSpecialWindowOpen ? 'bg-purple-700 shadow-purple-700/20' : 'bg-emerald-700 shadow-emerald-700/20'
+            }`}>
               <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-amber-300" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h4 className="text-sm sm:text-base font-black text-gray-900 tracking-tight">
-                  Pendaftaran Batch Baru Telah Dibuka 🌸
+                  {isAlumniSpecialWindowOpen
+                    ? 'Akses Pendaftaran Khusus Alumni Dibuka (24 Jam) 🌸'
+                    : 'Pendaftaran Batch Baru Telah Dibuka 🌸'}
                 </h4>
-                <span className="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full uppercase">
-                  Buka
+                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
+                  isAlumniSpecialWindowOpen
+                    ? 'bg-purple-100 text-purple-800'
+                    : 'bg-emerald-100 text-emerald-800'
+                }`}>
+                  {isAlumniSpecialWindowOpen ? 'Khusus Alumni' : 'Buka'}
                 </span>
               </div>
               <p className="text-xs text-gray-600 mt-0.5">
-                Pendaftaran program Tikrar Tahfidz MTI sedang berlangsung. Amankan kuota halaqah Ukhti sebelum ditutup.
+                {isAlumniSpecialWindowOpen
+                  ? `Pendaftaran susulan ${alumniAccess?.window?.batch_name || activeBatch?.name || 'Batch 4'} dibuka khusus Alumni hingga ${alumniAccess?.expiresAtWib || 'batas waktu 24 jam'}.`
+                  : 'Pendaftaran program Tikrar Tahfidz MTI sedang berlangsung. Amankan kuota halaqah Ukhti sebelum ditutup.'}
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
-            <Link href="/pendaftaran/tikrar-tahfidz" className="w-full sm:w-auto">
+            <Link
+              href={alumniAccess?.window?.batch_id ? `/pendaftaran/tikrar-tahfidz?batchId=${alumniAccess.window.batch_id}` : '/pendaftaran/tikrar-tahfidz'}
+              className="w-full sm:w-auto"
+            >
               <Button className="w-full sm:w-auto bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl shadow-sm text-xs sm:text-sm">
                 Daftar Tikrar Tahfidz &rarr;
               </Button>
             </Link>
-            <Link href="/pendaftaran/pra-tikrar" className="w-full sm:w-auto">
-              <Button variant="outline" className="w-full sm:w-auto border-emerald-300 text-emerald-800 hover:bg-emerald-50 font-bold rounded-xl text-xs sm:text-sm">
-                Daftar Pra-Tikrar (Juz 30) &rarr;
-              </Button>
-            </Link>
+            {isBatchRegistrationOpen && (
+              <Link href="/pendaftaran/pra-tikrar" className="w-full sm:w-auto">
+                <Button variant="outline" className="w-full sm:w-auto border-emerald-300 text-emerald-800 hover:bg-emerald-50 font-bold rounded-xl text-xs sm:text-sm">
+                  Daftar Pra-Tikrar (Juz 30) &rarr;
+                </Button>
+              </Link>
+            )}
           </div>
         </div>
       )}

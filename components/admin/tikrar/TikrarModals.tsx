@@ -109,7 +109,7 @@ export function TikrarReviewModal({ isOpen, onClose, reviewData, onRefresh, user
                     <div className="col-span-1 sm:col-span-2">
                       <label className="text-[10px] font-black text-gray-400 uppercase tracking-wider block">Tempat, Tanggal Lahir (Usia)</label>
                       <p className="text-sm font-bold text-gray-900">
-                        {reviewData.user?.tempat_lahir || '-'}, {reviewData.user?.tanggal_lahir || reviewData.birth_date || '-'} 
+                        {reviewData.user?.tempat_lahir || '-'}, {reviewData.user?.tanggal_lahir || reviewData.birth_date || '-'}
                         {reviewData.age ? ` (${reviewData.age} tahun)` : ''}
                       </p>
                     </div>
@@ -163,13 +163,14 @@ export function TikrarReviewModal({ isOpen, onClose, reviewData, onRefresh, user
                         "px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider w-fit inline-block mt-1",
                         reviewData.status === 'approved' ? "bg-emerald-100 text-emerald-700" :
                         reviewData.status === 'rejected' ? "bg-red-100 text-red-700" :
+                        reviewData.status === 'withdrawn' ? "bg-rose-100 text-rose-700" :
                         "bg-amber-100 text-amber-700"
                       )}>
-                        {reviewData.status}
+                        {reviewData.status === 'withdrawn' ? 'Mengundurkan Diri' : reviewData.status}
                       </span>
                     </div>
                   </div>
-                  
+
                   {reviewData.motivation && (
                     <div className="mt-4 pt-4 border-t border-gray-200/50">
                       <label className="text-[10px] font-black text-gray-400 uppercase tracking-wider block mb-1">Motivasi</label>
@@ -184,9 +185,22 @@ export function TikrarReviewModal({ isOpen, onClose, reviewData, onRefresh, user
                   )}
                 </div>
 
+                {reviewData.oral_file_missing && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
+                    <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="text-xs text-amber-900 space-y-1">
+                      <p className="font-bold">File Rekaman VN Tidak Ditemukan di Server</p>
+                      <p>
+                        Thalibah tercatat sudah mengirim VN sebelumnya, namun berkas fisiknya tidak ditemukan di server. Admin dapat klik <strong>&quot;Hapus &amp; Minta Rekam Ulang&quot;</strong> di bawah atau meminta thalibah merekam ulang dari halaman seleksi.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 {/* Oral Assessment Component */}
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                   <OralAssessment
+                    key={reviewData.id}
                     registrationId={reviewData.id}
                     oralSubmissionUrl={reviewData.oral_submission_url}
                     currentAssessment={reviewData}
@@ -198,6 +212,10 @@ export function TikrarReviewModal({ isOpen, onClose, reviewData, onRefresh, user
                     }}
                     onSave={async (assessmentData) => {
                       try {
+                        const selectionStatus = assessmentData.oral_assessment_status === 'pass'
+                          ? 'selected'
+                          : 'not_selected';
+
                         const response = await fetch(`/api/pendaftaran/tikrar/${reviewData.id}`, {
                           method: 'PUT',
                           headers: { 'Content-Type': 'application/json' },
@@ -206,6 +224,7 @@ export function TikrarReviewModal({ isOpen, onClose, reviewData, onRefresh, user
                             ...assessmentData,
                             oral_assessed_by: user?.id,
                             oral_assessed_at: new Date().toISOString(),
+                            selection_status: selectionStatus,
                           }),
                         });
 
@@ -213,20 +232,6 @@ export function TikrarReviewModal({ isOpen, onClose, reviewData, onRefresh, user
                           const error = await response.json();
                           throw new Error(error.error || 'Failed to save assessment');
                         }
-
-                        // Update selection_status based on assessment result
-                        const selectionStatus = assessmentData.oral_assessment_status === 'pass'
-                          ? 'selected' // Changed from 'approved' to 'selected' as per standard
-                          : 'not_selected';
-
-                        await fetch(`/api/pendaftaran/tikrar/${reviewData.id}`, {
-                          method: 'PUT',
-                          headers: { 'Content-Type': 'application/json' },
-                          credentials: 'include',
-                          body: JSON.stringify({
-                            selection_status: selectionStatus,
-                          }),
-                        });
 
                         toast.success('Penilaian oral berhasil disimpan!');
                         onRefresh();
@@ -248,7 +253,7 @@ export function TikrarReviewModal({ isOpen, onClose, reviewData, onRefresh, user
                     <FileText className="h-4 w-4" />
                     Hasil Ujian Tulis
                   </h4>
-                  
+
                   {reviewData.written_exam_submitted_at || reviewData.written_quiz_submitted_at ? (
                     <div className="space-y-4">
                       <div className="flex items-end gap-1">
@@ -259,7 +264,7 @@ export function TikrarReviewModal({ isOpen, onClose, reviewData, onRefresh, user
                       </div>
                       <div className="space-y-1">
                         <div className="w-full h-2 bg-white/20 rounded-full overflow-hidden">
-                          <div 
+                          <div
                             className="h-full bg-white rounded-full transition-all duration-1000"
                             style={{ width: `${reviewData.written_quiz_score || 0}%` }}
                           />
@@ -409,8 +414,8 @@ export function TikrarBulkConfirmModal({
                 onClick={onConfirm}
                 disabled={isProcessing}
                 className={`flex-1 py-2.5 sm:py-3 px-4 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm uppercase tracking-widest text-white transition-all shadow-lg active:scale-95 disabled:opacity-50 ${
-                  action === 'approve' 
-                    ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200' 
+                  action === 'approve'
+                    ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200'
                     : 'bg-red-600 hover:bg-red-700 shadow-red-200'
                 }`}
               >

@@ -2,24 +2,25 @@
 
 import { useState, useEffect } from 'react';
 import { Volume2, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 import { AdminVoiceRecorder } from '@/components/AdminVoiceRecorder';
 import { SafeAudioPlayer } from '@/components/SafeAudioPlayer';
+
+type NumericField = number | string | null | undefined;
 
 interface OralAssessmentProps {
   registrationId: string;
   oralSubmissionUrl?: string | null;
   currentAssessment?: {
-    oral_makhraj_errors?: number;
-    oral_sifat_errors?: number;
-    oral_mad_errors?: number;
-    oral_ghunnah_errors?: number;
-    oral_harakat_errors?: number;
-    oral_itmamul_harakat_errors?: number;
-    oral_total_score?: number;
-    oral_assessment_status?: string;
-    oral_assessment_notes?: string;
-    oral_assessment_audio_url?: string;
+    oral_makhraj_errors?: NumericField;
+    oral_sifat_errors?: NumericField;
+    oral_mad_errors?: NumericField;
+    oral_ghunnah_errors?: NumericField;
+    oral_harakat_errors?: NumericField;
+    oral_itmamul_harakat_errors?: NumericField;
+    oral_total_score?: NumericField;
+    oral_assessment_status?: string | null;
+    oral_assessment_notes?: string | null;
+    oral_assessment_audio_url?: string | null;
   };
   onSave?: (data: any) => void;
   onResetComplete?: () => void;
@@ -38,6 +39,73 @@ interface ErrorCounts {
 
 const PASSING_SCORE = 80;
 const MAX_ERRORS_PER_CATEGORY = 10;
+const CATEGORY_KEYS = ['makhraj', 'sifat', 'mad', 'ghunnah', 'harakat', 'itmamul_harakat'] as const;
+
+function toNumberOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function extractInitialErrors(
+  assessment?: OralAssessmentProps['currentAssessment']
+): ErrorCounts {
+  const isGraded =
+    assessment?.oral_assessment_status === 'pass' ||
+    assessment?.oral_assessment_status === 'fail' ||
+    toNumberOrNull(assessment?.oral_total_score) !== null;
+
+  if (!isGraded) {
+    return {
+      makhraj: null,
+      sifat: null,
+      mad: null,
+      ghunnah: null,
+      harakat: null,
+      itmamul_harakat: null,
+    };
+  }
+
+  return {
+    makhraj: toNumberOrNull(assessment?.oral_makhraj_errors),
+    sifat: toNumberOrNull(assessment?.oral_sifat_errors),
+    mad: toNumberOrNull(assessment?.oral_mad_errors),
+    ghunnah: toNumberOrNull(assessment?.oral_ghunnah_errors),
+    harakat: toNumberOrNull(assessment?.oral_harakat_errors),
+    itmamul_harakat: toNumberOrNull(assessment?.oral_itmamul_harakat_errors),
+  };
+}
+
+function computeScoreFromErrors(errCounts: ErrorCounts): number | null {
+  const pointsPerCategory = 100 / 6; // ~16.67 per category
+  const penaltyPerError = pointsPerCategory / 5; // Max 5 errors = 0 points
+
+  if (CATEGORY_KEYS.some((cat) => errCounts[cat] === null)) {
+    return null;
+  }
+
+  const totalScore = CATEGORY_KEYS.reduce((total, category) => {
+    const categoryErrors = errCounts[category] as number;
+    if (categoryErrors >= 5) {
+      return total + 0;
+    }
+    const categoryScore = Math.max(0, pointsPerCategory - categoryErrors * penaltyPerError);
+    return total + categoryScore;
+  }, 0);
+
+  return Math.round(totalScore * 100) / 100;
+}
+
+function shouldStartWithManualScore(
+  assessment?: OralAssessmentProps['currentAssessment']
+): boolean {
+  const savedScore = toNumberOrNull(assessment?.oral_total_score);
+  if (savedScore === null) return false;
+  const initialErrors = extractInitialErrors(assessment);
+  const calculated = computeScoreFromErrors(initialErrors);
+  if (calculated === null) return true;
+  return Math.abs(savedScore - calculated) > 0.05;
+}
 
 export function OralAssessment({
   registrationId,
@@ -48,67 +116,29 @@ export function OralAssessment({
   readOnly = false,
   allowNoSubmission = false
 }: OralAssessmentProps) {
-  // If the status is not 'pass' or 'fail', we start with null errors (not yet graded)
-  const isAlreadyGraded = currentAssessment?.oral_assessment_status === 'pass' || currentAssessment?.oral_assessment_status === 'fail';
-
-  const [errors, setErrors] = useState<ErrorCounts>({
-    makhraj: isAlreadyGraded ? (currentAssessment?.oral_makhraj_errors ?? null) : null,
-    sifat: isAlreadyGraded ? (currentAssessment?.oral_sifat_errors ?? null) : null,
-    mad: isAlreadyGraded ? (currentAssessment?.oral_mad_errors ?? null) : null,
-    ghunnah: isAlreadyGraded ? (currentAssessment?.oral_ghunnah_errors ?? null) : null,
-    harakat: isAlreadyGraded ? (currentAssessment?.oral_harakat_errors ?? null) : null,
-    itmamul_harakat: isAlreadyGraded ? (currentAssessment?.oral_itmamul_harakat_errors ?? null) : null,
-  });
-
+  const [errors, setErrors] = useState<ErrorCounts>(() => extractInitialErrors(currentAssessment));
   const [notes, setNotes] = useState(currentAssessment?.oral_assessment_notes || '');
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
-  const [existingAudioUrl, setExistingAudioUrl] = useState<string | null>(currentAssessment?.oral_assessment_audio_url || null);
+  const [existingAudioUrl, setExistingAudioUrl] = useState<string | null>(
+    currentAssessment?.oral_assessment_audio_url || null
+  );
   const [saving, setSaving] = useState(false);
-  const [manualScore, setManualScore] = useState<number | null>(currentAssessment?.oral_total_score || null);
-  const [useManualScore, setUseManualScore] = useState<boolean>(() => {
-    if (currentAssessment?.oral_total_score == null) return false;
-    const categories = ['makhraj', 'sifat', 'mad', 'ghunnah', 'harakat', 'itmamul_harakat'] as const;
-    const pointsPerCategory = 100 / 6;
-    
-    let totalScore = 0;
-    let gradedCategoriesCount = 0;
+  const [manualScore, setManualScore] = useState<number | null>(() =>
+    toNumberOrNull(currentAssessment?.oral_total_score)
+  );
+  const [useManualScore, setUseManualScore] = useState<boolean>(() =>
+    shouldStartWithManualScore(currentAssessment)
+  );
 
-    for (const cat of categories) {
-      const dbKey = `oral_${cat}_errors` as keyof typeof currentAssessment;
-      const errorCount = isAlreadyGraded ? (currentAssessment?.[dbKey] as number | null) : null;
-      if (errorCount !== null && errorCount !== undefined) {
-        gradedCategoriesCount++;
-        const points = Math.max(0, pointsPerCategory - (errorCount * 3.33));
-        totalScore += points;
-      }
-    }
-
-    if (gradedCategoriesCount !== 6) return false;
-    const calculated = Math.min(100, Math.max(0, totalScore));
-    return Math.abs(Number(currentAssessment.oral_total_score) - calculated) > 0.05;
-  });
-
-  const calculateScore = (): number | null => {
-    const categories = ['makhraj', 'sifat', 'mad', 'ghunnah', 'harakat', 'itmamul_harakat'] as const;
-    const pointsPerCategory = 100 / 6; // ~16.67 per category
-    const penaltyPerError = pointsPerCategory / 5; // Max 5 errors = 0 points
-
-    // If any category is not yet graded, we don't calculate the score
-    if (categories.some(cat => errors[cat] === null)) {
-      return null;
-    }
-
-    const totalScore = categories.reduce((total, category) => {
-      const categoryErrors = errors[category] as number;
-      if (categoryErrors >= 5) {
-        return total + 0;
-      }
-      const categoryScore = Math.max(0, pointsPerCategory - (categoryErrors * penaltyPerError));
-      return total + categoryScore;
-    }, 0);
-
-    return Math.round(totalScore * 100) / 100;
-  };
+  // Sync local state whenever switching to another registration
+  useEffect(() => {
+    setErrors(extractInitialErrors(currentAssessment));
+    setNotes(currentAssessment?.oral_assessment_notes || '');
+    setAudioBlob(null);
+    setExistingAudioUrl(currentAssessment?.oral_assessment_audio_url || null);
+    setManualScore(toNumberOrNull(currentAssessment?.oral_total_score));
+    setUseManualScore(shouldStartWithManualScore(currentAssessment));
+  }, [registrationId]);
 
   const categories = [
     { key: 'makhraj' as const, label: 'Makhraj', shortLabel: 'Makhraj', description: 'Titik keluar huruf' },
@@ -119,11 +149,12 @@ export function OralAssessment({
     { key: 'itmamul_harakat' as const, label: 'Itmamul Harakat', shortLabel: 'Itmam', description: 'Kesempurnaan harakat' },
   ];
 
-  const calculatedScore = calculateScore();
-  const finalScore = useManualScore ? (manualScore || 0) : calculatedScore;
+  const calculatedScore = computeScoreFromErrors(errors);
+  const safeManualScore = toNumberOrNull(manualScore);
+  const finalScore: number | null = useManualScore ? safeManualScore : calculatedScore;
   const isPassing = finalScore !== null && finalScore >= PASSING_SCORE;
   const assessmentStatus = finalScore !== null ? (finalScore >= PASSING_SCORE ? 'pass' : 'fail') : null;
-  const isComplete = useManualScore || calculatedScore !== null;
+  const isComplete = useManualScore ? safeManualScore !== null : calculatedScore !== null;
 
   const handleErrorChange = (category: keyof ErrorCounts, value: number) => {
     setErrors(prev => ({
@@ -133,7 +164,7 @@ export function OralAssessment({
   };
 
   const handleSave = async () => {
-    if (!onSave) return;
+    if (!onSave || finalScore === null) return;
 
     setSaving(true);
     try {
@@ -180,59 +211,12 @@ export function OralAssessment({
   };
 
   const handleResetSubmission = async () => {
-    if (!window.confirm("Apakah Ukhti yakin ingin menghapus rekaman ini dan meminta thalibah merekam ulang? Rekaman saat ini di cloud storage akan dihapus permanen.")) {
+    if (!window.confirm("Apakah Ukhti yakin ingin menghapus rekaman ini dan meminta thalibah merekam ulang? Rekaman saat ini akan dihapus permanen.")) {
       return;
     }
 
     setSaving(true);
     try {
-      const supabase = createClient();
-
-      // Delete oral submission file from storage
-      if (oralSubmissionUrl) {
-        try {
-          const bucketSegment = 'selection-audios/';
-          const bucketIndex = oralSubmissionUrl.indexOf(bucketSegment);
-          let path = '';
-          if (bucketIndex !== -1) {
-            path = oralSubmissionUrl.substring(bucketIndex + bucketSegment.length).split('?')[0];
-          } else {
-            const urlParts = oralSubmissionUrl.split('/');
-            path = urlParts[urlParts.length - 1].split('?')[0];
-          }
-
-          if (path) {
-            // Local file cleanup: file at /uploads/audio/<path> is managed server-side
-            console.log('OralAssessment: File would be deleted from local storage:', path);
-          }
-        } catch (storageErr) {
-          console.error('OralAssessment: Failed to delete file from storage:', storageErr);
-        }
-      }
-
-      // Delete feedback audio from storage if exists
-      const feedbackAudioUrl = currentAssessment?.oral_assessment_audio_url;
-      if (feedbackAudioUrl) {
-        try {
-          const bucketSegment = 'selection-audios/';
-          const bucketIndex = feedbackAudioUrl.indexOf(bucketSegment);
-          let path = '';
-          if (bucketIndex !== -1) {
-            path = feedbackAudioUrl.substring(bucketIndex + bucketSegment.length).split('?')[0];
-          } else {
-            const urlParts = feedbackAudioUrl.split('/');
-            path = urlParts[urlParts.length - 1].split('?')[0];
-          }
-
-          if (path) {
-            // Local file cleanup: file at /uploads/audio/<path> is managed server-side
-            console.log('OralAssessment: Feedback file would be deleted from local storage:', path);
-          }
-        } catch (storageErr) {
-          console.error('OralAssessment: Failed to delete feedback file from storage:', storageErr);
-        }
-      }
-
       const response = await fetch(`/api/pendaftaran/tikrar/${registrationId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -394,8 +378,13 @@ export function OralAssessment({
                   type="checkbox"
                   checked={useManualScore}
                   onChange={(e) => {
-                    setUseManualScore(e.target.checked);
-                    if (!e.target.checked) {
+                    const checked = e.target.checked;
+                    setUseManualScore(checked);
+                    if (checked) {
+                      if (toNumberOrNull(manualScore) === null) {
+                        setManualScore(calculatedScore ?? 0);
+                      }
+                    } else {
                       setManualScore(null);
                     }
                   }}
@@ -417,8 +406,18 @@ export function OralAssessment({
                     min="0"
                     max="100"
                     step="0.01"
-                    value={manualScore || ''}
-                    onChange={(e) => setManualScore(parseFloat(e.target.value) || 0)}
+                    value={safeManualScore ?? ''}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      if (raw === '') {
+                        setManualScore(null);
+                        return;
+                      }
+                      const parsed = Number(raw);
+                      if (Number.isFinite(parsed)) {
+                        setManualScore(Math.max(0, Math.min(100, parsed)));
+                      }
+                    }}
                     className="w-24 px-3 py-2 border border-gray-300 rounded-md text-center font-bold focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500"
                   />
                   <span className="text-xs text-gray-500">(0-100)</span>
@@ -429,7 +428,7 @@ export function OralAssessment({
 
           {/* Final Score Display */}
           <div className={`p-4 rounded-lg ${
-            finalScore === null ? 'bg-gray-50 border border-gray-200' : 
+            finalScore === null ? 'bg-gray-50 border border-gray-200' :
             isPassing ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'
           }`}>
             <div className="flex items-center justify-between">
@@ -468,7 +467,7 @@ export function OralAssessment({
               </div>
             </div>
 
-            {!isPassing && (
+            {finalScore !== null && !isPassing && (
               <div className="mt-3 p-3 bg-yellow-50 border border-yellow-200 rounded">
                 <p className="text-sm text-yellow-800">
                   <strong>Himbauan:</strong> Peserta akan diminta mendaftar ulang pada batch berikutnya
@@ -492,12 +491,12 @@ export function OralAssessment({
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500 focus:border-green-500 disabled:bg-gray-100 mb-4"
           />
           {!readOnly && (
-            <AdminVoiceRecorder 
+            <AdminVoiceRecorder
               existingAudioUrl={existingAudioUrl}
               onAudioReady={(blob) => {
                 setAudioBlob(blob);
                 if (!blob) setExistingAudioUrl(null); // Deleted
-              }} 
+              }}
             />
           )}
         </div>

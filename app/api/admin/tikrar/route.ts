@@ -1,8 +1,46 @@
+import fs from 'fs';
+import path from 'path';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { requireAdmin, getAuthorizationContext } from '@/lib/rbac';
 import { ApiResponses } from '@/lib/api-responses';
 
 const supabaseAdmin = createSupabaseAdmin();
+
+const UPLOADS_ROOT = path.resolve(process.cwd(), 'public', 'uploads');
+
+function extractLocalUploadRelativePath(url?: string | null): string | null {
+  if (!url || typeof url !== 'string') return null;
+  let clean = url.trim().split('?')[0];
+  if (!clean) return null;
+
+  if (/^https?:\/\//i.test(clean)) {
+    try {
+      const parsed = new URL(clean);
+      if (parsed.pathname.startsWith('/uploads/')) {
+        clean = parsed.pathname;
+      } else {
+        return null;
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  if (!clean.startsWith('/uploads/')) return null;
+  return clean.replace(/^\/uploads\//, '');
+}
+
+function isLocalUploadMissing(url?: string | null): boolean {
+  const relPath = extractLocalUploadRelativePath(url);
+  if (!relPath) return false;
+  const resolved = path.resolve(UPLOADS_ROOT, relPath);
+  if (!resolved.startsWith(UPLOADS_ROOT + path.sep)) return false;
+  try {
+    return !fs.existsSync(resolved);
+  } catch {
+    return false;
+  }
+}
 
 const getPassingScore = (batch?: { name?: string; min_exam_score?: number | null } | null): number => {
   if (!batch) return 70;
@@ -19,7 +57,7 @@ const getPassingScore = (batch?: { name?: string; min_exam_score?: number | null
 
 /**
  * GET /api/admin/tikrar
- * 
+ *
  * Lists Tikrar registrations with enrichment and automated selection processing.
  */
 export async function GET(request: Request) {
@@ -78,7 +116,7 @@ export async function GET(request: Request) {
       return ApiResponses.success([], 'No records found');
     }
 
-    // 4. Enrichment: Fetch selection exam attempts for written scores
+    // 4. Enrichment: Fetch selection exam attempts for written scores + verify local VN file presence
     const registrationIds = rawData.map((r: any) => r.id);
     const { data: examAttempts } = await supabaseAdmin
       .from('exam_attempts')
@@ -103,6 +141,7 @@ export async function GET(request: Request) {
         written_quiz_score: examAttempt?.score ?? tikrar.written_quiz_score,
         written_exam_submitted_at: examAttempt?.submitted_at ?? tikrar.written_exam_submitted_at,
         written_exam_status: examAttempt?.status ?? tikrar.written_exam_status,
+        oral_file_missing: isLocalUploadMissing(tikrar.oral_submission_url),
       };
     });
 
@@ -110,8 +149,12 @@ export async function GET(request: Request) {
     const updatesSelected: string[] = [];
     const updatesNotSelected: string[] = [];
     for (const tikrar of enrichedData) {
-      const oralScore = tikrar.oral_total_score;
-      if (oralScore !== null && oralScore !== undefined) {
+      const rawOralScore = tikrar.oral_total_score;
+      const oralScore =
+        rawOralScore !== null && rawOralScore !== undefined && rawOralScore !== ''
+          ? Number(rawOralScore)
+          : NaN;
+      if (Number.isFinite(oralScore)) {
         if (oralScore >= 80 && tikrar.selection_status === 'pending') {
           updatesSelected.push(tikrar.id);
         } else if (oralScore < 80 && tikrar.selection_status === 'pending') {
@@ -172,9 +215,10 @@ export async function GET(request: Request) {
         enrichedData = enrichedData.map((item: any) => {
           if (item.user_id && item.batch_id) {
             const key = `${item.user_id}_${item.batch_id}`;
-            return { ...item, is_duplicate: counts[key] > 1 };
+            const isDup = counts[key] > 1;
+            return { ...item, is_duplicate: isDup, isDuplicate: isDup };
           }
-          return { ...item, is_duplicate: false };
+          return { ...item, is_duplicate: false, isDuplicate: false };
         });
       }
     }

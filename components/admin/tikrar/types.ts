@@ -33,6 +33,7 @@ export interface TikrarTahfidz {
   questions?: string;
   batch_name?: string;
   submission_date: string;
+  created_at?: string;
   status: string;
   selection_status: string;
   approved_by?: string;
@@ -40,16 +41,19 @@ export interface TikrarTahfidz {
   oral_submitted_at?: string;
   oral_submission_url?: string | null;
   oral_submission_file_name?: string | null;
-  oral_makhraj_errors?: number;
-  oral_sifat_errors?: number;
-  oral_mad_errors?: number;
-  oral_ghunnah_errors?: number;
-  oral_harakat_errors?: number;
-  oral_total_score?: number;
+  oral_file_missing?: boolean;
+  oral_makhraj_errors?: number | string | null;
+  oral_sifat_errors?: number | string | null;
+  oral_mad_errors?: number | string | null;
+  oral_ghunnah_errors?: number | string | null;
+  oral_harakat_errors?: number | string | null;
+  oral_itmamul_harakat_errors?: number | string | null;
+  oral_total_score?: number | string | null;
   oral_assessment_status?: string;
   oral_assessed_by?: string;
   oral_assessed_at?: string;
   oral_assessment_notes?: string;
+  oral_assessment_audio_url?: string | null;
   alasan_mengundurkan_diri?: string;
   written_quiz_score?: number;
   written_quiz_total_questions?: number;
@@ -66,7 +70,11 @@ export interface TikrarTahfidz {
   program?: { name: string };
   isAlumni?: boolean;
   isDuplicate?: boolean;
+  is_duplicate?: boolean;
 }
+
+export type TikrarSortOption = 'date_desc' | 'date_asc' | 'name_asc' | 'name_desc';
+export type TikrarVnStatusFilter = 'all' | 'has_file' | 'missing_file' | 'no_vn' | 'graded';
 
 export interface TikrarStatsData {
   total: number;

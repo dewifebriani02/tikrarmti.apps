@@ -31,6 +31,8 @@ npm run build
 echo ""
 echo "Step 3: Syncing Build & Source Code to ${REMOTE_PATH}..."
 rsync -avz --delete --no-owner --no-group \
+  --filter='P public/uploads/**' \
+  --filter='P public/uploads' \
   --exclude 'node_modules' \
   --exclude '.git' \
   --exclude '.worktrees' \

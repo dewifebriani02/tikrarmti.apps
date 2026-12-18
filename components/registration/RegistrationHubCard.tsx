@@ -18,6 +18,7 @@ import { useRegistrationBatch } from '@/hooks/useBatches';
 import { useAuth } from '@/hooks/useAuth';
 import { useMyRegistrations } from '@/hooks/useRegistrations';
 import { useFormSettings } from '@/hooks/useFormSettings';
+import { useAlumniRegistrationAccess } from '@/hooks/useAlumniRegistrationAccess';
 import { canManagePaidClasses } from '@/lib/roles';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -41,6 +42,7 @@ export function RegistrationHubCard({
   const { registrationBatch, isLoading: batchLoading } = useRegistrationBatch();
   const { registrations } = useMyRegistrations();
   const { settings: formSettings } = useFormSettings();
+  const { alumniAccess } = useAlumniRegistrationAccess(registrationBatch?.id);
 
   const [isRegisteredMuallimah, setIsRegisteredMuallimah] = useState(false);
   const [isRegisteredMusyrifah, setIsRegisteredMusyrifah] = useState(false);
@@ -90,7 +92,10 @@ export function RegistrationHubCard({
     return registrationBatch.status === 'open';
   }, [registrationBatch]);
 
-  const canRegisterTikrar = isRegistrationOpen && isTikrarActive;
+  const isAlumniSpecialWindowOpen = Boolean(!isRegistrationOpen && alumniAccess?.isAllowedByAlumniWindow);
+  const isEffectivelyOpenForUser = isRegistrationOpen || isAlumniSpecialWindowOpen;
+
+  const canRegisterTikrar = isEffectivelyOpenForUser && isTikrarActive;
   const canRegisterPraTikrar = isRegistrationOpen && isPraTikrarActive;
   const canRegisterMuallimah = isRegistrationOpen && isMuallimahActive;
   const canRegisterMusyrifah = isRegistrationOpen && isMusyrifahActive;
@@ -174,8 +179,8 @@ export function RegistrationHubCard({
     };
   }, [user?.id, registrationBatch?.id]);
 
-  // Don't render if still loading batch, or no batch exists, or registration is closed and alwaysShow is false
-  if (batchLoading || !registrationBatch || (!isRegistrationOpen && !alwaysShow)) {
+  // Don't render if still loading batch, or no batch exists, or registration is closed (and not alumni window) and alwaysShow is false
+  if (batchLoading || !registrationBatch || (!isEffectivelyOpenForUser && !alwaysShow)) {
     return null;
   }
 
@@ -197,10 +202,16 @@ export function RegistrationHubCard({
                   <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[10px] sm:text-xs font-black shadow-md uppercase tracking-wider ${
                     isRegistrationOpen
                       ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-amber-950'
+                      : isAlumniSpecialWindowOpen
+                      ? 'bg-gradient-to-r from-purple-400 to-amber-300 text-purple-950'
                       : 'bg-stone-700/80 text-stone-200 border border-stone-600'
                   }`}>
-                    {isRegistrationOpen ? <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> : <AlertCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5" />}
-                    {isRegistrationOpen ? 'Pendaftaran Dibuka' : 'Pendaftaran Ditutup'}
+                    {isEffectivelyOpenForUser ? <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> : <AlertCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5" />}
+                    {isRegistrationOpen
+                      ? 'Pendaftaran Dibuka'
+                      : isAlumniSpecialWindowOpen
+                      ? 'Akses Khusus Alumni (24 Jam)'
+                      : 'Pendaftaran Ditutup'}
                   </span>
                   <span className="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold bg-white/15 text-emerald-100 backdrop-blur-sm border border-white/10">
                     {registrationBatch.name}
@@ -216,11 +227,26 @@ export function RegistrationHubCard({
                 <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed font-medium">
                   {isRegistrationOpen
                     ? 'Silakan pilih jalur di bawah ini sesuai tujuan dan peran Ukhti. Setiap program memiliki formulir, komitmen waktu, serta tahapan seleksi yang berbeda.'
+                    : isAlumniSpecialWindowOpen
+                    ? `Alhamdulillah! Pendaftaran susulan Tikrar Tahfidz dibuka khusus bagi Alumni MTI selama 24 jam hingga ${alumniAccess?.expiresAtWib || 'batas waktu berakhir'}.`
                     : 'Pendaftaran baru untuk batch ini telah ditutup. Jika Ukhti sudah terdaftar, Ukhti tetap dapat melihat atau mengedit data pendaftaran.'}
                 </p>
               </div>
 
-              {deadlineInfo && (
+              {isAlumniSpecialWindowOpen && alumniAccess?.expiresAtWib ? (
+                <div className="bg-purple-950/50 backdrop-blur-md border border-purple-300/30 rounded-xl sm:rounded-2xl p-2.5 sm:p-4 md:p-5 flex-shrink-0 text-left md:text-right space-y-0.5 sm:space-y-1 shadow-inner">
+                  <p className="text-[9px] sm:text-[10px] uppercase font-extrabold tracking-widest text-amber-300 flex items-center md:justify-end gap-1">
+                    <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                    Batas Akses Alumni
+                  </p>
+                  <p className="text-xs sm:text-sm font-black text-white tracking-wide">
+                    {alumniAccess.expiresAtWib}
+                  </p>
+                  <span className="inline-block text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">
+                    ⏳ Khusus Alumni 24 Jam
+                  </span>
+                </div>
+              ) : deadlineInfo && (
                 <div className="bg-black/25 backdrop-blur-md border border-white/15 rounded-xl sm:rounded-2xl p-2.5 sm:p-4 md:p-5 flex-shrink-0 text-left md:text-right space-y-0.5 sm:space-y-1 shadow-inner">
                   <p className="text-[9px] sm:text-[10px] uppercase font-extrabold tracking-widest text-emerald-300 flex items-center md:justify-end gap-1">
                     <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
@@ -263,7 +289,7 @@ export function RegistrationHubCard({
                         Thalibah
                       </span>
                       <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                        Program Utama
+                        {isAlumniSpecialWindowOpen ? 'Khusus Alumni' : 'Program Utama'}
                       </span>
                     </div>
                   </div>
@@ -308,7 +334,7 @@ export function RegistrationHubCard({
                   ) : canRegisterTikrar ? (
                     <Link href={`/pendaftaran/tikrar-tahfidz?batchId=${batchId}`} className="block">
                       <Button className="w-full bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-700 hover:from-amber-700 hover:via-yellow-700 hover:to-amber-800 text-white font-bold py-2.5 rounded-xl shadow-md shadow-amber-900/10 hover:shadow-lg transition-all flex items-center justify-center gap-1.5">
-                        Daftar Tikrar Tahfidz
+                        {isAlumniSpecialWindowOpen ? 'Daftar Tikrar Tahfidz (Khusus Alumni)' : 'Daftar Tikrar Tahfidz'}
                         <ChevronRight className="w-4 h-4" />
                       </Button>
                     </Link>

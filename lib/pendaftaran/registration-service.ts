@@ -11,6 +11,10 @@ import {
 import { ensureCalonThalibahIfUnapproved } from '@/lib/thalibah-role-guard';
 import { getInfaqPresetsFromOptions, validateInfaqAmount } from '@/lib/infaq-options';
 import { DEFAULT_FORM_PUBLICATION_SETTINGS } from '@/lib/form-settings';
+import {
+  evaluateUserAlumniAccess,
+  isBatchRegistrationOpenForPublic,
+} from '@/lib/pendaftaran/alumni-access';
 
 const TIKRAR_FIELD_LABELS: Record<string, string> = {
   chosen_juz: 'Pilihan Juz',
@@ -338,6 +342,41 @@ export async function submitTikrarRegistrationImpl(
           message: 'Alhamdulillah! Data pendaftaran Anda berhasil diperbarui!',
           status: 'success_update',
         };
+      }
+
+      // Enforce batch registration deadline & 24-hour alumni-only window on NEW Tikrar registrations
+      const supabaseAdminGate = createSupabaseAdmin();
+      const [{ data: freshBatch }, { data: userRoleRow }] = await Promise.all([
+        supabaseAdminGate
+          .from('batches')
+          .select('id, name, status, registration_start_date, registration_end_date')
+          .eq('id', batch.id)
+          .maybeSingle(),
+        supabaseAdminGate
+          .from('users')
+          .select('role, roles')
+          .eq('id', authUser.id)
+          .maybeSingle(),
+      ]);
+
+      const rolesArr: string[] = Array.isArray(userRoleRow?.roles) ? userRoleRow.roles : [];
+      const isAdminUser =
+        userRoleRow?.role === 'admin' ||
+        userRoleRow?.role === 'super_admin' ||
+        rolesArr.includes('admin') ||
+        rolesArr.includes('super_admin');
+
+      if (!isAdminUser && freshBatch && !isBatchRegistrationOpenForPublic(freshBatch)) {
+        const alumniEval = await evaluateUserAlumniAccess(authUser.id, batch.id);
+        if (!alumniEval.isAllowedByAlumniWindow) {
+          return {
+            success: false,
+            statusCode: 403,
+            error: alumniEval.isWindowActive
+              ? 'Pendaftaran umum untuk batch ini sudah ditutup. Saat ini akses pendaftaran susulan (24 jam) hanya dibuka khusus bagi Alumni MTI.'
+              : 'Pendaftaran baru untuk batch ini sudah ditutup.',
+          };
+        }
       }
 
       const result = await supabase

@@ -1,7 +1,7 @@
 'use client';
 
-import { Award, Clock, CheckCircle, XCircle, Info, Edit, Trash2, Undo2, MessageSquare, AlertCircle, FileText, Mic, Users } from 'lucide-react';
-import { TikrarTahfidz } from './types';
+import { CheckCircle, Edit, Trash2, MessageSquare, AlertTriangle, FileText, Mic, Users, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
+import { TikrarTahfidz, TikrarSortOption } from './types';
 import { cn } from '@/lib/utils';
 
 interface TikrarTableProps {
@@ -11,19 +11,32 @@ interface TikrarTableProps {
   selectedIds: string[];
   onSelectAll: (checked: boolean) => void;
   onSelectOne: (id: string, checked: boolean) => void;
+  sortBy?: TikrarSortOption;
+  onSortChange?: (sort: TikrarSortOption) => void;
 }
 
-export function TikrarTable({ 
-  tikrar, 
-  isLoading, 
-  onAction, 
-  selectedIds, 
-  onSelectAll, 
-  onSelectOne 
+export function TikrarTable({
+  tikrar,
+  isLoading,
+  onAction,
+  selectedIds,
+  onSelectAll,
+  onSelectOne,
+  sortBy = 'date_desc',
+  onSortChange,
 }: TikrarTableProps) {
-  
   const isSelected = (id: string) => selectedIds.includes(id);
   const isAllSelected = tikrar.length > 0 && tikrar.every(t => t.status !== 'pending' || isSelected(t.id));
+
+  const toggleNameSort = () => {
+    if (!onSortChange) return;
+    onSortChange(sortBy === 'name_asc' ? 'name_desc' : 'name_asc');
+  };
+
+  const toggleDateSort = () => {
+    if (!onSortChange) return;
+    onSortChange(sortBy === 'date_desc' ? 'date_asc' : 'date_desc');
+  };
 
   const getWhatsAppUrl = (t: TikrarTahfidz) => {
     const contactNumber = t.wa_phone || t.user?.whatsapp;
@@ -39,11 +52,12 @@ export function TikrarTable({
     const userName = t.full_name || t.user?.full_name || 'Ukhti';
     const batchName = t.batch_name || t.batch?.name || '';
     const message = `Assalamu'alaikum warahmatullahi wabarakatuh, Ukhti ${userName}\n\nBarakallahu fiik atas pendaftaran Ukhti di *Program Tikrar Tahfidz MTI*${batchName ? ` (${batchName})` : ''} 🌙\n\nKami dari Markaz Tikrar Indonesia ingin menginformasikan mengenai status pendaftaran Ukhti...`;
-    
+
     return `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
   };
 
-
+  const hasValidScore = (score: unknown) =>
+    score !== null && score !== undefined && score !== '' && Number.isFinite(Number(score));
 
   if (isLoading && tikrar.length === 0) {
     return (
@@ -67,22 +81,30 @@ export function TikrarTable({
             Tidak ada pendaftaran Tikrar ditemukan.
           </div>
         ) : (
-          tikrar.map((t) => {
+          tikrar.map((t, index) => {
             const waUrl = getWhatsAppUrl(t);
             const hasDaftarUlang = ((t as any).daftar_ulang_submissions?.some((du: any) => du.status === 'submitted' || du.status === 'approved'));
+            const regDate = t.submission_date || t.created_at;
 
             return (
-              <div 
-                key={t.id} 
+              <div
+                key={t.id}
                 className={cn(
                   "p-4 transition-colors space-y-3",
-                  hasDaftarUlang ? "bg-green-50/20" : "bg-white"
+                  t.status === 'withdrawn'
+                    ? "bg-rose-50/30"
+                    : hasDaftarUlang
+                    ? "bg-green-50/20"
+                    : "bg-white"
                 )}
               >
-                {/* Header: Name, Badges, and Daftar Ulang */}
+                {/* Header: Sequence No, Name, Badges, and Daftar Ulang */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px] font-black tabular-nums">
+                        #{index + 1}
+                      </span>
                       <button
                         onClick={() => onAction('review', t)}
                         className="text-sm font-bold text-blue-600 hover:text-blue-800 text-left"
@@ -98,9 +120,14 @@ export function TikrarTable({
                           Baru
                         </span>
                       )}
-                      {t.isDuplicate && (
+                      {(t.isDuplicate || t.is_duplicate) && (
                         <span className="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-red-50 text-red-600 border border-red-100 select-none">
                           Ganda
+                        </span>
+                      )}
+                      {t.status === 'withdrawn' && (
+                        <span className="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200 select-none">
+                          Mengundurkan Diri
                         </span>
                       )}
                     </div>
@@ -133,12 +160,20 @@ export function TikrarTable({
                   <div>
                     <span className="text-[10px] font-bold text-gray-400 uppercase tracking-tight block">Nilai VN / Status</span>
                     <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                      {t.oral_total_score !== null && t.oral_total_score !== undefined && !isNaN(Number(t.oral_total_score)) ? (
+                      {hasValidScore(t.oral_total_score) ? (
                         <span className={cn(
                           "font-black text-xs",
                           Number(t.oral_total_score) >= 80 ? "text-emerald-600" : "text-red-600"
                         )}>
                           Score {Number(t.oral_total_score).toFixed(0)}
+                        </span>
+                      ) : t.oral_file_missing ? (
+                        <span
+                          className="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5"
+                          title="Thalibah pernah upload VN, tetapi file audio tidak ditemukan di server"
+                        >
+                          <AlertTriangle className="h-2.5 w-2.5 text-amber-600" />
+                          File VN Hilang
                         </span>
                       ) : t.oral_submission_url || t.oral_submitted_at ? (
                         <span className="inline-flex items-center gap-0.5 text-[9px] font-black text-emerald-700 bg-emerald-50 border border-emerald-100 rounded px-1 py-0.5">
@@ -146,7 +181,7 @@ export function TikrarTable({
                           ✓ VN
                         </span>
                       ) : (
-                        <span className="text-[10px] text-gray-300 font-bold italic">Belum VN</span>
+                        <span className="text-[10px] text-gray-400 font-bold italic">Belum VN</span>
                       )}
 
                       <span className={cn(
@@ -163,10 +198,10 @@ export function TikrarTable({
                   <div>
                     <span className="text-[10px] font-bold text-gray-400 uppercase tracking-tight block">Tgl Daftar</span>
                     <span className="text-gray-700 font-medium">
-                      {t.submission_date ? new Date(t.submission_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '-'}
+                      {regDate ? new Date(regDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' }) : '-'}
                     </span>
                     <span className="text-[10px] text-gray-400 ml-1">
-                      {t.submission_date ? new Date(t.submission_date).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''}
+                      {regDate ? new Date(regDate).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) : ''}
                     </span>
                   </div>
 
@@ -185,9 +220,9 @@ export function TikrarTable({
                 {/* Card Action Buttons */}
                 <div className="flex items-center gap-1.5 pt-1">
                   {waUrl && (
-                    <a 
+                    <a
                       href={waUrl}
-                      target="_blank" 
+                      target="_blank"
                       rel="noopener noreferrer"
                       className="flex-1 py-1.5 px-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs flex items-center justify-center gap-1 transition-colors border border-emerald-100"
                     >
@@ -231,34 +266,77 @@ export function TikrarTable({
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-gray-50/50 border-b border-gray-100">
-              <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none">Thalibah</th>
-              <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none">Tgl Daftar</th>
-              <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none">Daftar Ulang</th>
-              <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none">Infaq / Kader</th>
-              <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none">Juz & Slot</th>
-              <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none">Nilai VN</th>
-              <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none">Status</th>
-              <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none text-right">Actions</th>
+              <th className="px-4 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none text-center w-14">
+                No.
+              </th>
+              <th className="px-5 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none">
+                <button
+                  type="button"
+                  onClick={toggleNameSort}
+                  className="inline-flex items-center gap-1.5 hover:text-gray-700 transition-colors cursor-pointer uppercase"
+                  title="Klik untuk urutkan berdasarkan Nama"
+                >
+                  <span>Thalibah</span>
+                  {sortBy === 'name_asc' ? (
+                    <ArrowUp className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : sortBy === 'name_desc' ? (
+                    <ArrowDown className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <ArrowUpDown className="h-3 w-3 text-gray-300" />
+                  )}
+                </button>
+              </th>
+              <th className="px-5 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none">
+                <button
+                  type="button"
+                  onClick={toggleDateSort}
+                  className="inline-flex items-center gap-1.5 hover:text-gray-700 transition-colors cursor-pointer uppercase"
+                  title="Klik untuk urutkan berdasarkan Waktu Pendaftaran"
+                >
+                  <span>Tgl Daftar</span>
+                  {sortBy === 'date_desc' ? (
+                    <ArrowDown className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : sortBy === 'date_asc' ? (
+                    <ArrowUp className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <ArrowUpDown className="h-3 w-3 text-gray-300" />
+                  )}
+                </button>
+              </th>
+              <th className="px-5 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none">Daftar Ulang</th>
+              <th className="px-5 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none">Infaq / Kader</th>
+              <th className="px-5 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none">Juz & Slot</th>
+              <th className="px-5 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none">Nilai VN</th>
+              <th className="px-5 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none">Status</th>
+              <th className="px-5 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50/75 border-b border-gray-100 select-none text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {tikrar.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-6 py-12 text-center text-gray-500 font-medium">
+                <td colSpan={9} className="px-6 py-12 text-center text-gray-500 font-medium">
                   Tidak ada pendaftaran Tikrar ditemukan.
                 </td>
               </tr>
             ) : (
-              tikrar.map((t) => {
+              tikrar.map((t, index) => {
                 const waUrl = getWhatsAppUrl(t);
                 const hasDaftarUlang = ((t as any).daftar_ulang_submissions?.some((du: any) => du.status === 'submitted' || du.status === 'approved'));
-                
+                const regDate = t.submission_date || t.created_at;
+
                 return (
                   <tr key={t.id} className={cn(
                     "transition-colors group",
-                    hasDaftarUlang ? "bg-green-50/30 hover:bg-green-50/60" : "hover:bg-gray-50/50"
+                    t.status === 'withdrawn'
+                      ? "bg-rose-50/30 hover:bg-rose-50/50"
+                      : hasDaftarUlang
+                      ? "bg-green-50/30 hover:bg-green-50/60"
+                      : "hover:bg-gray-50/50"
                   )}>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-4 text-center text-xs font-bold text-gray-500 tabular-nums">
+                      {index + 1}
+                    </td>
+                    <td className="px-5 py-4">
                       <div className="flex flex-col min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <button
@@ -276,17 +354,17 @@ export function TikrarTable({
                               Baru
                             </span>
                           )}
-                          {t.isDuplicate && (
+                          {(t.isDuplicate || t.is_duplicate) && (
                             <span className="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-red-50 text-red-600 border border-red-100 select-none" title="Pendaftaran Ganda Terdeteksi">
                               Ganda
                             </span>
                           )}
                         </div>
-                        <span className="text-xs text-gray-550 truncate">{t.user?.email || '-'}</span>
+                        <span className="text-xs text-gray-500 truncate">{t.user?.email || '-'}</span>
                         {(t.wa_phone || t.user?.whatsapp) && (
-                          <a 
+                          <a
                             href={getWhatsAppUrl(t) || '#'}
-                            target="_blank" 
+                            target="_blank"
                             rel="noopener noreferrer"
                             className="text-[10px] text-emerald-600 hover:text-emerald-700 hover:underline flex items-center gap-1 mt-0.5 truncate w-fit font-medium"
                             title="Chat WhatsApp"
@@ -300,11 +378,15 @@ export function TikrarTable({
                         <span className="text-[10px] text-gray-400 mt-1">{t.batch_name || t.batch?.name}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="text-sm text-gray-900 font-bold">{t.submission_date ? new Date(t.submission_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }) : '-'}</div>
-                      <div className="text-[10px] text-gray-400 font-medium">{t.submission_date ? new Date(t.submission_date).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) : '-'}</div>
+                    <td className="px-5 py-4 whitespace-nowrap">
+                      <div className="text-sm text-gray-900 font-bold">
+                        {regDate ? new Date(regDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }) : '-'}
+                      </div>
+                      <div className="text-[10px] text-gray-400 font-medium">
+                        {regDate ? `${new Date(regDate).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })} WIB` : '-'}
+                      </div>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-5 py-4">
                       {hasDaftarUlang ? (
                         <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 rounded-full px-2.5 py-0.5 select-none">
                           <CheckCircle className="h-3.5 w-3.5" />
@@ -316,7 +398,7 @@ export function TikrarTable({
                         </span>
                       )}
                     </td>
-                    <td className="px-6 py-4 align-top">
+                    <td className="px-5 py-4 align-top">
                       <div className="flex flex-col gap-1">
                         {t.ready_for_team === 'ready' ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full w-fit">
@@ -331,7 +413,7 @@ export function TikrarTable({
                             <Users className="w-3 h-3" /> Infaq Rutin
                           </span>
                         ) : null}
-                        
+
                         {t.infaq_amount && (
                           <div className="text-xs text-gray-600 mt-1">
                             <span className="font-semibold text-gray-700">Infaq:</span><br/>
@@ -340,21 +422,36 @@ export function TikrarTable({
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-5 py-4">
                       <div className="flex flex-col gap-0.5">
                         <span className="text-xs font-bold text-gray-700">Juz {t.chosen_juz || '-'}</span>
                         <span className="text-[10px] text-gray-500 uppercase tracking-tight font-medium">{t.main_time_slot || '-'}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col">
+                    <td className="px-5 py-4">
+                      <div className="flex flex-col gap-0.5">
                         <span className="text-[9px] font-black text-gray-400 uppercase tracking-tighter">Oral VN</span>
-                        {t.oral_total_score !== null && t.oral_total_score !== undefined && !isNaN(Number(t.oral_total_score)) ? (
-                          <span className={cn(
-                            "text-sm font-black",
-                            Number(t.oral_total_score) >= 80 ? "text-emerald-600" : "text-red-600"
-                          )}>
-                            {Number(t.oral_total_score).toFixed(0)}
+                        {hasValidScore(t.oral_total_score) ? (
+                          <div className="flex items-center gap-1">
+                            <span className={cn(
+                              "text-sm font-black",
+                              Number(t.oral_total_score) >= 80 ? "text-emerald-600" : "text-red-600"
+                            )}>
+                              {Number(t.oral_total_score).toFixed(0)}
+                            </span>
+                            {t.oral_file_missing && (
+                              <span title="Sudah dinilai, namun file audio tidak ditemukan di server">
+                                <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+                              </span>
+                            )}
+                          </div>
+                        ) : t.oral_file_missing ? (
+                          <span
+                            className="inline-flex items-center gap-1 text-[9px] font-black text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-1.5 py-0.5 mt-0.5 w-fit"
+                            title="Thalibah pernah mengirim VN, tetapi file audio tidak ditemukan di server"
+                          >
+                            <AlertTriangle className="h-2.5 w-2.5 text-amber-600" />
+                            File Hilang
                           </span>
                         ) : t.oral_submission_url || t.oral_submitted_at ? (
                           <span className="inline-flex items-center gap-1 text-[9px] font-black text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-md px-1.5 py-0.5 mt-0.5 w-fit" title="Sudah mengirim rekaman (VN) - Menunggu penilaian">
@@ -362,59 +459,64 @@ export function TikrarTable({
                             ✓ VN
                           </span>
                         ) : (
-                          <span className="text-xs text-gray-300 font-bold italic">N/A</span>
+                          <span className="text-xs text-gray-400 font-bold italic">Belum VN</span>
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col gap-0.5">
+                    <td className="px-5 py-4">
+                      <div className="flex flex-col gap-1">
                         <span className="text-[8px] font-black text-gray-400 uppercase tracking-wider select-none">Seleksi VN</span>
                         <span className={cn(
                           "px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider w-fit border",
                           t.selection_status === 'selected' ? "bg-blue-50 text-blue-700 border-blue-100" :
                           t.selection_status === 'not_selected' ? "bg-orange-50 text-orange-700 border-orange-100" :
-                          "bg-white text-gray-400 border-gray-100"
+                          "bg-white text-gray-500 border-gray-200"
                         )}>
                           {t.selection_status}
                         </span>
+                        {t.status === 'withdrawn' && (
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider w-fit bg-rose-100 text-rose-700 border border-rose-200">
+                            Mengundurkan Diri
+                          </span>
+                        )}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
+                    <td className="px-5 py-4 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
                         {waUrl && (
-                          <a 
+                          <a
                             href={waUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-medium text-xs flex items-center gap-1.5 transition-colors border border-emerald-100"
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-medium text-xs flex items-center gap-1 transition-colors border border-emerald-100"
                             title="Chat via WhatsApp"
                           >
-                            <MessageSquare className="h-4 w-4" />
+                            <MessageSquare className="h-3.5 w-3.5" />
                             Chat
                           </a>
                         )}
                         <button
                           onClick={() => onAction('review', t)}
-                          className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium text-xs flex items-center gap-1.5 transition-colors border border-blue-100"
+                          className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium text-xs flex items-center gap-1 transition-colors border border-blue-100"
                           title="Review Detail"
                         >
-                          <FileText className="h-4 w-4" />
+                          <FileText className="h-3.5 w-3.5" />
                           Detail
                         </button>
                         <button
                           onClick={() => onAction('edit', t)}
-                          className="px-3 py-1.5 rounded-lg bg-gray-50 hover:bg-gray-100 text-gray-700 font-medium text-xs flex items-center gap-1.5 transition-colors border border-gray-100"
+                          className="px-2.5 py-1.5 rounded-lg bg-gray-50 hover:bg-gray-100 text-gray-700 font-medium text-xs flex items-center gap-1 transition-colors border border-gray-100"
                           title="Edit"
                         >
-                          <Edit className="h-4 w-4" />
+                          <Edit className="h-3.5 w-3.5" />
                           Edit
                         </button>
                         <button
                           onClick={() => onAction('delete', t)}
-                          className="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-medium text-xs flex items-center gap-1.5 transition-colors border border-red-100"
+                          className="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-medium text-xs flex items-center gap-1 transition-colors border border-red-100"
                           title="Hapus"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5" />
                           Hapus
                         </button>
                       </div>

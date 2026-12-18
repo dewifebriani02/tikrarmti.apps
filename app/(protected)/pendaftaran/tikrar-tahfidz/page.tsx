@@ -20,6 +20,7 @@ import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useFormSettings } from '@/hooks/useFormSettings'
+import { useAlumniRegistrationAccess } from '@/hooks/useAlumniRegistrationAccess'
 import { getRequiredSelectionExam } from '@/lib/exam-utils'
 import {
   formatInfaqAmount,
@@ -269,6 +270,33 @@ export default function ThalibahBatch2Page() {
   
   const activeBatchData = urlBatch || registrationBatch
   const batchLoading = urlBatchLoading || regBatchLoading
+  const { alumniAccess, isLoading: alumniAccessLoading } = useAlumniRegistrationAccess(activeBatchData?.id)
+
+  const isBatchOpenForPublic = useMemo(() => {
+    if (!activeBatchData) return false
+    const batchStatus = String(activeBatchData.status || '')
+    if (batchStatus === 'closed' || batchStatus === 'completed' || batchStatus === 'archived') return false
+    const now = new Date()
+    const parseEnd = (d?: string | null) => {
+      if (!d) return null
+      const m = d.match(/^(\d{4}-\d{2}-\d{2})/)
+      return m ? new Date(`${m[1]}T23:59:59+07:00`) : new Date(d)
+    }
+    const parseStart = (d?: string | null) => {
+      if (!d) return null
+      const m = d.match(/^(\d{4}-\d{2}-\d{2})/)
+      return m ? new Date(`${m[1]}T00:00:00+07:00`) : new Date(d)
+    }
+    const start = parseStart(activeBatchData.registration_start_date)
+    const end = parseEnd(activeBatchData.registration_end_date)
+    if (end) {
+      if (start) return now >= start && now <= end
+      return now <= end
+    }
+    return activeBatchData.status === 'open'
+  }, [activeBatchData])
+
+  const isAlumniSpecialWindowOpen = Boolean(!isBatchOpenForPublic && alumniAccess?.isAllowedByAlumniWindow)
 
   const { juzOptions, isLoading: juzLoading } = useJuzOptions()
   const { registrations, mutate: mutateRegistrations } = useMyRegistrations()
@@ -1964,6 +1992,29 @@ export default function ThalibahBatch2Page() {
     )
   }
 
+  if (!batchLoading && !alumniAccessLoading && activeBatchData && !isBatchOpenForPublic && !isAlumniSpecialWindowOpen && !isAdmin && !tikrarRegistration) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-green-50 via-blue-50 to-purple-50 py-8 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-sm border border-gray-100 text-center space-y-4">
+          <div className="h-16 w-16 mx-auto rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
+            <Calendar className="h-8 w-8" />
+          </div>
+          <h2 className="text-xl font-black text-gray-900">Pendaftaran {activeBatchData.name} Ditutup</h2>
+          <p className="text-sm text-gray-600 leading-relaxed">
+            {alumniAccess?.isWindowActive
+              ? "Masa pendaftaran umum untuk batch ini sudah ditutup. Saat ini akses pendaftaran susulan (24 jam) dibuka khusus bagi Alumni MTI Batch sebelumnya. Pastikan Ukhti login menggunakan akun alumni terdaftar."
+              : "Masa pendaftaran untuk batch ini telah berakhir. Silakan pantau pengumuman resmi Markaz Tikrar Indonesia untuk batch berikutnya."}
+          </p>
+          <div className="pt-2">
+            <Button onClick={() => router.push('/dashboard')} className="w-full bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl">
+              Kembali ke Dashboard
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   if (!batchLoading && !activeBatchData) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-green-50 via-blue-50 to-purple-50 py-8 flex items-center justify-center p-4">
@@ -2013,6 +2064,16 @@ export default function ThalibahBatch2Page() {
 
           <Card className="shadow-lg border-green-100">
             <CardHeader className="bg-gradient-to-r from-green-50 to-blue-50 px-3 sm:px-6 py-3 sm:py-4">
+              {isAlumniSpecialWindowOpen && !isEditMode && (
+                <div className="mb-4">
+                  <Alert className="bg-purple-50 border-purple-200">
+                    <Sparkles className="h-4 w-4 text-purple-600" />
+                    <AlertDescription className="text-purple-900 text-sm">
+                      <strong>Akses Pendaftaran Khusus Alumni (24 Jam):</strong> Alhamdulillah, Ukhti terverifikasi sebagai Alumni MTI. Silakan selesaikan pendaftaran &amp; unggah VN sebelum <strong>{alumniAccess?.expiresAtWib || 'batas waktu berakhir'}</strong>.
+                    </AlertDescription>
+                  </Alert>
+                </div>
+              )}
               {isEditMode && (
                 <div className="space-y-3 mb-4">
                   <Alert className="bg-blue-50 border-blue-200">

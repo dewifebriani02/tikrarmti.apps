@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
 import { apiRequest } from '@/lib/fetch-wrapper';
-import { RefreshCw, Trash2, CheckCircle, XCircle } from 'lucide-react';
+import { Clock, Sparkles, Lock, Unlock } from 'lucide-react';
 
-import { TikrarTahfidz, TikrarStatsData as TikrarStatsType } from './types';
+import { TikrarTahfidz, TikrarStatsData as TikrarStatsType, TikrarSortOption, TikrarVnStatusFilter } from './types';
 import { TikrarStats } from './TikrarStats';
 import { TikrarFilters } from './TikrarFilters';
 import { TikrarTable } from './TikrarTable';
@@ -13,18 +13,19 @@ import { TikrarReviewModal, TikrarBulkConfirmModal, TikrarUnapproveModal } from 
 import { AdminCrudModal } from '@/components/AdminCrudModal';
 import { AdminDeleteModal } from '@/components/AdminDeleteModal';
 import { useJuzOptions } from '@/hooks/useJuzOptions';
+import { useAlumniRegistrationAccess } from '@/hooks/useAlumniRegistrationAccess';
 
 export function TikrarTab({ user }: { user: any }) {
   const { juzOptions } = useJuzOptions();
-  
+
   // State
-  const [tikrar, setTikrar] = useState<TikrarTahfidz[]>([]);
+  const [rawTikrar, setRawTikrar] = useState<TikrarTahfidz[]>([]);
   const [batches, setBatches] = useState<any[]>([]);
   const [batchesLoaded, setBatchesLoaded] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [stats, setStats] = useState<TikrarStatsType | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  
+  const [isTogglingAlumniWindow, setIsTogglingAlumniWindow] = useState(false);
+
   // Modals State
   const [selectedRegistration, setSelectedRegistration] = useState<TikrarTahfidz | null>(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
@@ -36,14 +37,51 @@ export function TikrarTab({ user }: { user: any }) {
   const [isBulkProcessing, setIsBulkProcessing] = useState(false);
   const [bulkRejectionReason, setBulkRejectionReason] = useState('');
 
-  // Filters State
-  const [filters, setFilters] = useState({
+  // Filters & Sorting State
+  const [filters, setFilters] = useState<{
+    search: string;
+    batchId: string;
+    status: string;
+    selectionStatus: string;
+    daftarUlangStatus: string;
+    vnStatus: TikrarVnStatusFilter;
+  }>({
     search: '',
     batchId: 'all',
     status: 'all',
     selectionStatus: 'all',
-    daftarUlangStatus: 'all'
+    daftarUlangStatus: 'all',
+    vnStatus: 'all',
   });
+  const [sortBy, setSortBy] = useState<TikrarSortOption>('date_desc');
+
+  const activeFilterBatchId = filters.batchId !== 'all' ? filters.batchId : batches[0]?.id;
+  const { alumniAccess, refresh: refreshAlumniAccess } = useAlumniRegistrationAccess(activeFilterBatchId);
+
+  const handleToggleAlumniAccess = async (action: 'open' | 'close') => {
+    setIsTogglingAlumniWindow(true);
+    try {
+      const res = await fetch('/api/pendaftaran/alumni-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          batchId: activeFilterBatchId,
+          durationHours: 24,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Gagal memperbarui akses khusus alumni');
+      }
+      toast.success(json.message);
+      await refreshAlumniAccess();
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal memperbarui akses khusus alumni');
+    } finally {
+      setIsTogglingAlumniWindow(false);
+    }
+  };
 
   // Fetch Batches
   const fetchBatches = async () => {
@@ -54,10 +92,10 @@ export function TikrarTab({ user }: { user: any }) {
       setBatches(loadedBatches);
 
       // Find the currently active batch and set it as default in filters
-      const active = loadedBatches.find((b: any) => 
-        b.registration_start_date && 
+      const active = loadedBatches.find((b: any) =>
+        b.registration_start_date &&
         b.registration_end_date &&
-        new Date(b.registration_start_date) <= new Date() && 
+        new Date(b.registration_start_date) <= new Date() &&
         new Date(b.registration_end_date) >= new Date()
       ) || loadedBatches[0]; // fallback to latest batch if no active one
 
@@ -74,7 +112,7 @@ export function TikrarTab({ user }: { user: any }) {
     }
   };
 
-  // Fetch Tikrar Data
+  // Fetch Tikrar Data (server-side batch/status/selectionStatus)
   const fetchTikrarData = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -91,66 +129,14 @@ export function TikrarTab({ user }: { user: any }) {
       }
 
       const json = await res.json();
-      let filteredData: TikrarTahfidz[] = (json.data?.data || json.data || []) as TikrarTahfidz[];
-
-      // Apply Search & Additional Filters (Local)
-      if (filters.search || filters.daftarUlangStatus !== 'all') {
-        const s = filters.search.toLowerCase();
-        filteredData = filteredData.filter(item => {
-          const nameMatch = (item.user?.full_name || item.full_name || '').toLowerCase().includes(s);
-          const emailMatch = (item.user?.email || '').toLowerCase().includes(s);
-          const waMatch = (item.user?.whatsapp || item.wa_phone || '').includes(s);
-          const searchMatch = !filters.search || nameMatch || emailMatch || waMatch;
-
-          let statusMatch = true;
-          if (filters.daftarUlangStatus !== 'all') {
-            const hasSubmitted = (item as any).daftar_ulang_submissions?.some((du: any) => du.status === 'submitted' || du.status === 'approved');
-            if (filters.daftarUlangStatus === 'submitted') {
-              statusMatch = hasSubmitted;
-            } else if (filters.daftarUlangStatus === 'none') {
-              statusMatch = !hasSubmitted;
-            }
-          }
-
-          return searchMatch && statusMatch;
-        });
-      }
-
-      // Client-side sort alphabetically by name (A-Z)
-      filteredData.sort((a, b) => {
-        const nameA = (a.full_name || a.user?.full_name || 'Hamba Allah').toLowerCase();
-        const nameB = (b.full_name || b.user?.full_name || 'Hamba Allah').toLowerCase();
-        return nameA.localeCompare(nameB, 'id');
-      });
-
-      setTikrar(filteredData || []);
-      
-      // Note: Since filtering by selection_status is done on the server, 
-      // the stats calculation will only reflect the current filtered dataset.
-      // To show global stats, we would need a separate API call or return it from the API.
-      
-      const total = filteredData.length;
-      const pending = filteredData.filter(t => t.selection_status === 'pending').length;
-      const approved = filteredData.filter(t => t.selection_status === 'selected').length;
-      const rejected = filteredData.filter(t => t.selection_status === 'not_selected').length;
-      const selectionPending = pending;
-      const selected = approved;
-
-      setStats({
-        total,
-        pending,
-        approved,
-        rejected,
-        selectionPending,
-        selected
-      });
-
+      const data: TikrarTahfidz[] = (json.data?.data || json.data || []) as TikrarTahfidz[];
+      setRawTikrar(Array.isArray(data) ? data : []);
     } catch (error: any) {
       toast.error('Gagal mengambil data Tikrar: ' + error.message);
     } finally {
       setIsLoading(false);
     }
-  }, [filters]);
+  }, [filters.batchId, filters.status, filters.selectionStatus]);
 
   useEffect(() => {
     fetchBatches();
@@ -161,6 +147,97 @@ export function TikrarTab({ user }: { user: any }) {
       fetchTikrarData();
     }
   }, [fetchTikrarData, batchesLoaded]);
+
+  const missingVnCount = useMemo(() => {
+    return rawTikrar.filter(item => {
+      const hasScore =
+        item.oral_total_score !== null &&
+        item.oral_total_score !== undefined &&
+        item.oral_total_score !== '' &&
+        Number.isFinite(Number(item.oral_total_score));
+      return Boolean(item.oral_file_missing) && !hasScore;
+    }).length;
+  }, [rawTikrar]);
+
+  // Client-side search, daftar ulang filter, VN filter, and sorting
+  const tikrar = useMemo(() => {
+    const s = filters.search.trim().toLowerCase();
+
+    const filtered = rawTikrar.filter(item => {
+      if (s) {
+        const nameMatch = (item.user?.full_name || item.full_name || '').toLowerCase().includes(s);
+        const emailMatch = (item.user?.email || '').toLowerCase().includes(s);
+        const waMatch = (item.user?.whatsapp || item.wa_phone || '').toLowerCase().includes(s);
+        if (!nameMatch && !emailMatch && !waMatch) return false;
+      }
+
+      if (filters.daftarUlangStatus !== 'all') {
+        const hasSubmitted = (item as any).daftar_ulang_submissions?.some(
+          (du: any) => du.status === 'submitted' || du.status === 'approved'
+        );
+        if (filters.daftarUlangStatus === 'submitted' && !hasSubmitted) return false;
+        if (filters.daftarUlangStatus === 'none' && hasSubmitted) return false;
+      }
+
+      if (filters.vnStatus !== 'all') {
+        const hasScore =
+          item.oral_total_score !== null &&
+          item.oral_total_score !== undefined &&
+          item.oral_total_score !== '' &&
+          Number.isFinite(Number(item.oral_total_score));
+        const hasSubmission = Boolean(item.oral_submission_url || item.oral_submitted_at);
+        const isMissing = Boolean(item.oral_file_missing);
+
+        if (filters.vnStatus === 'graded' && !hasScore) return false;
+        if (filters.vnStatus === 'missing_file' && (!isMissing || hasScore)) return false;
+        if (filters.vnStatus === 'has_file' && (!hasSubmission || isMissing || hasScore)) return false;
+        if (filters.vnStatus === 'no_vn' && (hasSubmission || hasScore)) return false;
+      }
+
+      return true;
+    });
+
+    const getRegTimestamp = (item: TikrarTahfidz) => {
+      const raw = item.submission_date || item.created_at;
+      const ms = raw ? new Date(raw).getTime() : 0;
+      return Number.isFinite(ms) ? ms : 0;
+    };
+
+    const sorted = [...filtered];
+    sorted.sort((a, b) => {
+      if (sortBy === 'date_desc') {
+        const diff = getRegTimestamp(b) - getRegTimestamp(a);
+        if (diff !== 0) return diff;
+      } else if (sortBy === 'date_asc') {
+        const diff = getRegTimestamp(a) - getRegTimestamp(b);
+        if (diff !== 0) return diff;
+      } else if (sortBy === 'name_desc') {
+        const nameA = (a.full_name || a.user?.full_name || 'Hamba Allah').toLowerCase();
+        const nameB = (b.full_name || b.user?.full_name || 'Hamba Allah').toLowerCase();
+        return nameB.localeCompare(nameA, 'id');
+      }
+      const nameA = (a.full_name || a.user?.full_name || 'Hamba Allah').toLowerCase();
+      const nameB = (b.full_name || b.user?.full_name || 'Hamba Allah').toLowerCase();
+      return nameA.localeCompare(nameB, 'id');
+    });
+
+    return sorted;
+  }, [rawTikrar, filters.search, filters.daftarUlangStatus, filters.vnStatus, sortBy]);
+
+  const stats: TikrarStatsType = useMemo(() => {
+    const total = tikrar.length;
+    const pending = tikrar.filter(t => t.selection_status === 'pending').length;
+    const approved = tikrar.filter(t => t.selection_status === 'selected').length;
+    const rejected = tikrar.filter(t => t.selection_status === 'not_selected').length;
+    return {
+      total,
+      pending,
+      approved,
+      rejected,
+      selectionPending: pending,
+      selected: approved,
+    };
+  }, [tikrar]);
 
   // Handlers
   const handleAction = (action: 'review' | 'edit' | 'delete' | 'unapprove', data: TikrarTahfidz) => {
@@ -246,27 +323,90 @@ export function TikrarTab({ user }: { user: any }) {
   return (
     <div className="space-y-6">
       <TikrarStats stats={stats} isLoading={isLoading} />
-      
-      <TikrarFilters 
+
+      {/* Akses Pendaftaran Khusus Alumni (24 Jam) */}
+      <div className="bg-gradient-to-r from-purple-50 via-indigo-50/70 to-emerald-50/60 border border-purple-200/80 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <div className="h-10 w-10 rounded-xl bg-purple-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <Sparkles className="h-5 w-5 text-amber-300" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h4 className="text-sm font-black text-gray-900">
+                Akses Pendaftaran Khusus Alumni (24 Jam)
+              </h4>
+              {alumniAccess?.isWindowActive ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  <Clock className="h-3 w-3" /> Aktif
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-gray-100 text-gray-600 border border-gray-200">
+                  Tidak Aktif
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-gray-600 mt-0.5">
+              {alumniAccess?.isWindowActive && alumniAccess.expiresAtWib ? (
+                <>
+                  Alumni dapat mendaftar ke <strong>{alumniAccess.window?.batch_name || 'Batch aktif'}</strong> hingga{' '}
+                  <strong className="text-purple-900">{alumniAccess.expiresAtWib}</strong>. Pendaftar umum tetap tertutup.
+                </>
+              ) : (
+                'Aktifkan untuk membuka pendaftaran susulan selama 24 jam khusus bagi Alumni Batch 1–3 yang belum mendaftar.'
+              )}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {alumniAccess?.isWindowActive ? (
+            <button
+              type="button"
+              onClick={() => handleToggleAlumniAccess('close')}
+              disabled={isTogglingAlumniWindow}
+              className="px-3.5 py-2 rounded-xl bg-white hover:bg-red-50 text-red-700 border border-red-200 text-xs font-bold flex items-center gap-1.5 transition-all disabled:opacity-50 cursor-pointer"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              {isTogglingAlumniWindow ? 'Memproses...' : 'Tutup Akses'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleToggleAlumniAccess('open')}
+              disabled={isTogglingAlumniWindow}
+              className="px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50 cursor-pointer"
+            >
+              <Unlock className="h-3.5 w-3.5" />
+              {isTogglingAlumniWindow ? 'Membuka...' : 'Buka 24 Jam Khusus Alumni'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <TikrarFilters
         batches={batches}
         isLoading={isLoading}
         onFilterChange={setFilters}
+        sortBy={sortBy}
+        onSortChange={setSortBy}
         onRefresh={fetchTikrarData}
         defaultBatchId={filters.batchId}
+        missingVnCount={missingVnCount}
       />
 
-
-      <TikrarTable 
+      <TikrarTable
         tikrar={tikrar}
         isLoading={isLoading}
         onAction={handleAction}
         selectedIds={selectedIds}
         onSelectAll={handleSelectAll}
         onSelectOne={handleSelectOne}
+        sortBy={sortBy}
+        onSortChange={setSortBy}
       />
 
       {/* Modals */}
-      <TikrarReviewModal 
+      <TikrarReviewModal
         isOpen={showReviewModal}
         onClose={() => setShowReviewModal(false)}
         reviewData={selectedRegistration}
@@ -274,7 +414,7 @@ export function TikrarTab({ user }: { user: any }) {
         user={user}
       />
 
-      <TikrarUnapproveModal 
+      <TikrarUnapproveModal
         isOpen={showUnapproveModal}
         onClose={() => setShowUnapproveModal(false)}
         onConfirm={handleUnapproveConfirm}
@@ -282,7 +422,7 @@ export function TikrarTab({ user }: { user: any }) {
         isProcessing={false}
       />
 
-      <TikrarBulkConfirmModal 
+      <TikrarBulkConfirmModal
         isOpen={showBulkModal}
         onClose={() => setShowBulkModal(false)}
         onConfirm={handleBulkConfirm}
@@ -293,15 +433,15 @@ export function TikrarTab({ user }: { user: any }) {
         setRejectionReason={setBulkRejectionReason}
       />
 
-      <AdminDeleteModal 
+      <AdminDeleteModal
         isOpen={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}
         onConfirm={handleDeleteConfirm}
         title="Hapus Pendaftaran Tikrar"
-        message={`Apakah Ukhti yakin ingin menghapus pendaftaran "${selectedRegistration?.full_name}"? Tindakan ini tidak dapat dibatalkan.`}
+        message={`Apakah Ukhti yakin ingin menghapus pendaftaran "${selectedRegistration?.full_name}"? Untuk thalibah yang mengundurkan diri, disarankan ubah Status menjadi "Withdrawn" lewat tombol Edit agar riwayat data tetap terjaga.`}
       />
 
-      <AdminCrudModal 
+      <AdminCrudModal
         isOpen={showEditModal}
         onClose={() => setShowEditModal(false)}
         title="Edit Pendaftaran Tikrar"
@@ -311,7 +451,7 @@ export function TikrarTab({ user }: { user: any }) {
             { value: 'pending', label: 'Pending' },
             { value: 'approved', label: 'Approved' },
             { value: 'rejected', label: 'Rejected' },
-            { value: 'withdrawn', label: 'Withdrawn' }
+            { value: 'withdrawn', label: 'Withdrawn (Mengundurkan Diri)' }
           ] },
           { name: 'selection_status', label: 'Selection Status', type: 'select', options: [
             { value: 'pending', label: 'Pending' },
@@ -319,8 +459,8 @@ export function TikrarTab({ user }: { user: any }) {
             { value: 'not_selected', label: 'Not Selected' },
             { value: 'waitlist', label: 'Waitlist' }
           ] },
-          { name: 'chosen_juz', label: 'Juz Penempatan', type: 'select', options: 
-            juzOptions && juzOptions.length > 0 
+          { name: 'chosen_juz', label: 'Juz Penempatan', type: 'select', options:
+            juzOptions && juzOptions.length > 0
               ? juzOptions.map(j => ({ value: j.code, label: j.name }))
               : [
                   { value: '1A', label: 'Juz 1A' }, { value: '1B', label: 'Juz 1B' },
@@ -368,7 +508,6 @@ export function TikrarTab({ user }: { user: any }) {
         onSubmit={async (formData) => {
           if (!selectedRegistration) return;
           try {
-            // The API keeps only editable fields and turns empty numeric fields into null
             await apiRequest(`/api/admin/tikrar/${selectedRegistration.id}`, {
               method: 'PATCH',
               body: formData,

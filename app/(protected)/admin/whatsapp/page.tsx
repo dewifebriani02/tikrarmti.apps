@@ -7,7 +7,7 @@ import {
   CheckSquare, Square,
   MessageSquare, Send, CheckCircle2, AlertCircle, RefreshCw, 
   ArrowLeft, Shield, Phone, Search, Clock, Sparkles, Check, Zap,
-  Users, Play, Pause, AlertTriangle, Layers, UserCheck, Bot, MailCheck, Unlink, Link2
+  Users, Play, Pause, AlertTriangle, Layers, UserCheck, Bot, MailCheck, Unlink, Link2, Lock, Unlock
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { WhatsAppInboxTab } from '@/components/admin/whatsapp/WhatsAppInboxTab';
 import { WhatsAppAutoMessagesTab } from '@/components/admin/whatsapp/WhatsAppAutoMessagesTab';
 import { WhatsAppOutboxTab } from '@/components/admin/whatsapp/WhatsAppOutboxTab';
+import { useAlumniRegistrationAccess } from '@/hooks/useAlumniRegistrationAccess';
 import {
   waitBetweenWhatsAppMessages,
   classifyWhatsAppError,
@@ -391,6 +392,125 @@ Jazakillahu khairan.
 Wassalamu'alaikum Warahmatullahi Wabarakatuh.
 ━━━━━━━━━━━━━━
 Tim Akademik Markaz Tikrar Indonesia
+🌐 https://markaztikrar.id`,
+  },
+
+  {
+    id: 'b4_no_vn_all_24h',
+    label: '[Batch 4] BC Semua Pendaftar Belum Kirim VN (24 Jam)',
+    defaultFilter: 'b4_no_vn_all',
+    body: `Assalamu'alaikum Warahmatullahi Wabarakatuh Ukhti *{nama}* 🌸
+
+*Pengingat Terakhir Pengiriman Voice Note (VN) Seleksi {batch}*
+
+Barakallahu fiik atas pendaftaran Ukhti di Program Tikrar Tahfidz MTI (*{batch}*). Berdasarkan data sistem, Ukhti tercatat *belum mengirimkan rekaman Voice Note (VN)* bacaan seleksi (QS. Al-Fath ayat 29).
+
+📌 *Ketentuan Penting:*
+• Pengiriman VN seleksi *wajib* bagi seluruh pendaftar {batch} (baik pendaftar baru maupun alumni)
+• Batas waktu pengiriman VN adalah *24 jam sejak pesan ini dikirim*
+• Apabila melewati batas waktu 24 jam belum mengirimkan VN, maka proses seleksi belum dapat kami lanjutkan
+
+🎙️ *Segera rekam / kirim VN melalui tautan berikut:*
+https://markaztikrar.id/seleksi/rekam-suara
+
+Jika mengalami kendala teknis saat merekam atau mengunggah VN, silakan segera hubungi admin MTI.
+
+Jazakillahu khairan.
+Wassalamu'alaikum Warahmatullahi Wabarakatuh.
+━━━━━━━━━━━━━━
+Tim Seleksi & Akademik Markaz Tikrar Indonesia
+🌐 https://markaztikrar.id`,
+  },
+  {
+    id: 'b4_no_vn_new_24h',
+    label: '[Batch 4] Japri Pendaftar Baru Belum Kirim VN',
+    defaultFilter: 'b4_no_vn_new',
+    body: `Assalamu'alaikum Warahmatullahi Wabarakatuh Ukhti *{nama}* 🌸
+
+Ahlan wa sahlan calon thalibah *{batch}* Markaz Tikrar Indonesia!
+
+Kami melihat formulir pendaftaran Ukhti untuk Juz *{juz}* sudah masuk ke sistem, namun *rekaman Voice Note (VN) seleksi QS. Al-Fath ayat 29* belum terkirim.
+
+Agar berkas Ukhti dapat segera dinilai oleh tim penguji, mohon segera mengirimkan rekaman VN maksimal *24 jam sejak pesan ini diterima* melalui halaman berikut:
+
+🎙️ *Kirim VN Seleksi:*
+https://markaztikrar.id/seleksi/rekam-suara
+
+Semoga Allah memudahkan langkah Ukhti dalam menghafal Al-Qur'an. Jika ada kendala teknis, silakan balas pesan ini atau hubungi admin MTI.
+
+Jazakillahu khairan.
+Wassalamu'alaikum Warahmatullahi Wabarakatuh.
+━━━━━━━━━━━━━━
+Tim Seleksi Markaz Tikrar Indonesia
+🌐 https://markaztikrar.id`,
+  },
+  {
+    id: 'b4_no_vn_alumni_24h',
+    label: '[Batch 4] Japri Alumni Belum Kirim VN (Wajib Semua)',
+    defaultFilter: 'b4_no_vn_alumni',
+    body: `Assalamu'alaikum Warahmatullahi Wabarakatuh Ukhti *{nama}* 🌸
+
+Barakallahu fiik atas semangat Ukhti melanjutkan hafalan di *{batch}* Markaz Tikrar Indonesia (Juz *{juz}*).
+
+Kami informasikan bahwa untuk *{batch}*, pengiriman rekaman *Voice Note (VN) seleksi QS. Al-Fath ayat 29 bersifat WAJIB bagi seluruh pendaftar, baik pendaftar baru maupun alumni*.
+
+Data sistem menunjukkan VN Ukhti untuk {batch} belum terkirim. Mohon segera mengirimkan VN maksimal *24 jam sejak pesan ini diterima* melalui tautan berikut:
+
+🎙️ *Kirim VN Seleksi:*
+https://markaztikrar.id/seleksi/rekam-suara
+
+Jazakillahu khairan atas kerja sama dan kedisiplinan Ukhti. Semoga Allah berkahi hafalan kita semua.
+
+Wassalamu'alaikum Warahmatullahi Wabarakatuh.
+━━━━━━━━━━━━━━
+Tim Seleksi Markaz Tikrar Indonesia
+🌐 https://markaztikrar.id`,
+  },
+  {
+    id: 'alumni_not_registered_b4_24h',
+    label: '[Batch 4] BC Alumni Belum Daftar (Akses Khusus 24 Jam)',
+    defaultFilter: 'alumni_not_registered_b4',
+    body: `Assalamu'alaikum Warahmatullahi Wabarakatuh Ukhti *{nama}* 🌸
+
+Semoga Allah senantiasa menjaga istiqamah Ukhti bersama Al-Qur'an.
+
+Kami melihat Ukhti sebagai *Alumni Markaz Tikrar Indonesia* belum terdaftar pada *{batch}*. Alhamdulillah, atas izin tim manajemen MTI, kami membuka *Akses Pendaftaran Susulan Khusus Alumni selama 24 jam sejak pesan ini dikirim*.
+
+📌 *Catatan Penting:*
+• Akses ini dibuka *khusus bagi Alumni MTI* selama 24 jam
+• Setelah mengisi formulir pendaftaran, *wajib segera mengirimkan rekaman VN seleksi (QS. Al-Fath ayat 29)*
+
+🔗 *Link Pendaftaran Khusus Alumni {batch}:*
+https://markaztikrar.id/pendaftaran/tikrar-tahfidz
+
+*(Pastikan login menggunakan akun MTI Ukhti yang terdaftar sebagai alumni).*
+
+Mari lanjutkan perjalanan menghafal Al-Qur'an bersama keluarga besar MTI. Semoga Allah mudahkan dan berkahi langkah Ukhti.
+
+Jazakillahu khairan.
+Wassalamu'alaikum Warahmatullahi Wabarakatuh.
+━━━━━━━━━━━━━━
+Tim Akademik Markaz Tikrar Indonesia
+🌐 https://markaztikrar.id`,
+  },
+  {
+    id: 'b4_missing_vn_reupload',
+    label: '[Batch 4] Mohon Rekam Ulang VN (Kendala File Server)',
+    defaultFilter: 'b4_missing_vn_file',
+    body: `Assalamu'alaikum Warahmatullahi Wabarakatuh Ukhti *{nama}* 🌸
+
+Afwan jiddan atas ketidaknyamanannya. Kami mencatat Ukhti sudah pernah mengirimkan rekaman Voice Note (VN) seleksi untuk *{batch}*, namun karena kendala teknis penyimpanan server pada akhir November lalu, berkas audio Ukhti tidak dapat diputar oleh tim penguji.
+
+Mohon kesediaan Ukhti untuk mengirimkan ulang rekaman VN (QS. Al-Fath ayat 29) melalui langkah berikut:
+1. Buka halaman https://markaztikrar.id/seleksi/rekam-suara
+2. Klik tombol *"Hapus & Rekam Ulang"*
+3. Rekam / unggah kembali VN Ukhti dan klik *Kirim*
+
+Data pendaftaran Ukhti tetap aman dan tersimpan di sistem. Mohon maaf sebesar-besarnya atas kendala ini, dan jazakillahu khairan atas pengertian serta kerja sama Ukhti.
+
+Wassalamu'alaikum Warahmatullahi Wabarakatuh.
+━━━━━━━━━━━━━━
+Tim Teknis & Seleksi Markaz Tikrar Indonesia
 🌐 https://markaztikrar.id`,
   },
 ];
@@ -832,13 +952,66 @@ export default function AdminWhatsAppPage() {
   // Broadcast state
   const [batches, setBatches] = useState<BatchInfo[]>([]);
   const [selectedBatchId, setSelectedBatchId] = useState<string>('');
-  const [recipientFilter, setRecipientFilter] = useState<'all' | 'missing_written_exam' | 'missing_testimonial' | 'missing_saved_contact'>('all');
-  const [filterCounts, setFilterCounts] = useState<{ all: number; missing_written_exam: number; missing_testimonial: number; missing_saved_contact: number }>({
+  type RecipientFilterKey =
+    | 'all'
+    | 'missing_written_exam'
+    | 'missing_testimonial'
+    | 'missing_saved_contact'
+    | 'b4_no_vn_new'
+    | 'b4_no_vn_alumni'
+    | 'b4_no_vn_all'
+    | 'alumni_not_registered_b4'
+    | 'b4_missing_vn_file';
+  const [registrationBatchMeta, setRegistrationBatchMeta] = useState<{ id: string; name: string } | null>(null);
+  const [isTogglingAlumniWindow, setIsTogglingAlumniWindow] = useState(false);
+  const { alumniAccess, refresh: refreshAlumniAccess } = useAlumniRegistrationAccess(registrationBatchMeta?.id);
+  const [recipientFilter, setRecipientFilter] = useState<RecipientFilterKey>('all');
+  const [filterCounts, setFilterCounts] = useState<{
+    all: number;
+    missing_written_exam: number;
+    missing_testimonial: number;
+    missing_saved_contact: number;
+    b4_no_vn_new: number;
+    b4_no_vn_alumni: number;
+    b4_no_vn_all: number;
+    alumni_not_registered_b4: number;
+    b4_missing_vn_file: number;
+  }>({
     all: 0,
     missing_written_exam: 0,
     missing_testimonial: 0,
     missing_saved_contact: 0,
+    b4_no_vn_new: 0,
+    b4_no_vn_alumni: 0,
+    b4_no_vn_all: 0,
+    alumni_not_registered_b4: 0,
+    b4_missing_vn_file: 0,
   });
+
+  const handleToggleAlumniAccess = async (action: 'open' | 'close') => {
+    setIsTogglingAlumniWindow(true);
+    try {
+      const res = await fetch('/api/pendaftaran/alumni-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          batchId: registrationBatchMeta?.id,
+          durationHours: 24,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Gagal memperbarui akses khusus alumni');
+      }
+      toast.success(json.message);
+      await refreshAlumniAccess();
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal memperbarui akses khusus alumni');
+    } finally {
+      setIsTogglingAlumniWindow(false);
+    }
+  };
   const [recipients, setRecipients] = useState<ActiveThalibah[]>([]);
   const [isLoadingRecipients, setIsLoadingRecipients] = useState(false);
   const [broadcastTemplate, setBroadcastTemplate] = useState(BROADCAST_TEMPLATES[0].body);
@@ -1073,7 +1246,7 @@ export default function AdminWhatsAppPage() {
   // Fetch batches & recipients from v_active_thalibah
   const fetchRecipients = async (
     batchId?: string,
-    filterOverride?: 'all' | 'missing_written_exam' | 'missing_testimonial' | 'missing_saved_contact'
+    filterOverride?: RecipientFilterKey
   ) => {
     setIsLoadingRecipients(true);
     try {
@@ -1104,8 +1277,11 @@ export default function AdminWhatsAppPage() {
             return;
           }
         }
+        if (json.data.registrationBatch) {
+          setRegistrationBatchMeta(json.data.registrationBatch);
+        }
         if (json.data.filterCounts) {
-          setFilterCounts(json.data.filterCounts);
+          setFilterCounts((prev) => ({ ...prev, ...json.data.filterCounts }));
         }
         setRecipients(json.data.recipients || []);
         if (Array.isArray(json.data.admins)) {
@@ -1120,12 +1296,16 @@ export default function AdminWhatsAppPage() {
   };
 
   useEffect(() => {
-    let initFilter: 'all' | 'missing_written_exam' | 'missing_testimonial' | 'missing_saved_contact' = 'all';
+    let initFilter: RecipientFilterKey = 'all';
     let initBatchId: string | undefined = undefined;
+    const validFilters: RecipientFilterKey[] = [
+      'all', 'missing_written_exam', 'missing_testimonial', 'missing_saved_contact',
+      'b4_no_vn_new', 'b4_no_vn_alumni', 'b4_no_vn_all', 'alumni_not_registered_b4', 'b4_missing_vn_file',
+    ];
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      const f = params.get('filter');
-      if (f === 'missing_written_exam' || f === 'missing_testimonial' || f === 'missing_saved_contact' || f === 'all') {
+      const f = params.get('filter') as RecipientFilterKey | null;
+      if (f && validFilters.includes(f)) {
         initFilter = f;
         setRecipientFilter(f);
       }
@@ -1192,7 +1372,7 @@ export default function AdminWhatsAppPage() {
     fetchRecipients(batchId, recipientFilter);
   };
 
-  const handleRecipientFilterChange = (nextFilter: 'all' | 'missing_written_exam' | 'missing_testimonial' | 'missing_saved_contact') => {
+  const handleRecipientFilterChange = (nextFilter: RecipientFilterKey) => {
     setRecipientFilter(nextFilter);
     fetchRecipients(selectedBatchId, nextFilter);
   };
@@ -2076,6 +2256,130 @@ export default function AdminWhatsAppPage() {
                         <div className="text-xs font-bold">Belum Simpan Nomor MTI</div>
                         <div className="text-[11px] text-rose-800 font-semibold mt-0.5">
                           {filterCounts.missing_saved_contact} Thalibah Belum Simpan
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Segmen Pendaftaran Batch Terbaru & Alumni (List 17 Des) */}
+                  <div className="space-y-2.5 pt-2 border-t border-gray-100">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-bold text-purple-900 uppercase tracking-wider block">
+                          Segmen Pendaftaran {registrationBatchMeta?.name || 'Batch 4'} &amp; Alumni
+                        </span>
+                        <span className="text-[11px] text-gray-500">
+                          Target otomatis mengecualikan pendaftar yang file VN-nya hilang dari daftar &quot;Belum Kirim VN&quot;.
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {alumniAccess?.isWindowActive ? (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAlumniAccess('close')}
+                            disabled={isTogglingAlumniWindow}
+                            className="px-3 py-1.5 rounded-xl bg-white hover:bg-red-50 text-red-700 border border-red-200 text-xs font-bold flex items-center gap-1.5 transition-all disabled:opacity-50"
+                          >
+                            <Lock className="h-3.5 w-3.5" />
+                            {isTogglingAlumniWindow ? 'Menutup...' : 'Tutup Akses Alumni 24J'}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAlumniAccess('open')}
+                            disabled={isTogglingAlumniWindow}
+                            className="px-3 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
+                          >
+                            <Unlock className="h-3.5 w-3.5" />
+                            {isTogglingAlumniWindow ? 'Membuka...' : 'Buka Akses Alumni 24 Jam'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {alumniAccess?.isWindowActive && alumniAccess.expiresAtWib && (
+                      <div className="bg-purple-50 border border-purple-200 rounded-xl px-3.5 py-2 text-xs text-purple-900 flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-purple-700 shrink-0" />
+                        <span>
+                          <strong>Akses Pendaftaran Khusus Alumni AKTIF</strong> untuk {alumniAccess.window?.batch_name || 'Batch 4'} hingga{' '}
+                          <strong>{alumniAccess.expiresAtWib}</strong>.
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => handleRecipientFilterChange('b4_no_vn_all')}
+                        className={`p-3 rounded-2xl border text-left transition-all ${
+                          recipientFilter === 'b4_no_vn_all'
+                            ? 'border-emerald-600 bg-emerald-50 text-emerald-950 font-bold ring-1 ring-emerald-600'
+                            : 'border-gray-200 hover:bg-gray-50 text-gray-700'
+                        }`}
+                      >
+                        <div className="text-xs font-bold">Semua Belum VN (B4)</div>
+                        <div className="text-[11px] text-emerald-700 font-semibold mt-0.5">
+                          {filterCounts.b4_no_vn_all} Pendaftar (Baru+Alumni)
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRecipientFilterChange('b4_no_vn_new')}
+                        className={`p-3 rounded-2xl border text-left transition-all ${
+                          recipientFilter === 'b4_no_vn_new'
+                            ? 'border-sky-600 bg-sky-50 text-sky-950 font-bold ring-1 ring-sky-600'
+                            : 'border-gray-200 hover:bg-gray-50 text-gray-700'
+                        }`}
+                      >
+                        <div className="text-xs font-bold">Pendaftar Baru Belum VN</div>
+                        <div className="text-[11px] text-sky-700 font-semibold mt-0.5">
+                          {filterCounts.b4_no_vn_new} Pendaftar Baru
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRecipientFilterChange('b4_no_vn_alumni')}
+                        className={`p-3 rounded-2xl border text-left transition-all ${
+                          recipientFilter === 'b4_no_vn_alumni'
+                            ? 'border-indigo-600 bg-indigo-50 text-indigo-950 font-bold ring-1 ring-indigo-600'
+                            : 'border-gray-200 hover:bg-gray-50 text-gray-700'
+                        }`}
+                      >
+                        <div className="text-xs font-bold">Alumni B4 Belum VN</div>
+                        <div className="text-[11px] text-indigo-700 font-semibold mt-0.5">
+                          {filterCounts.b4_no_vn_alumni} Alumni B4
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRecipientFilterChange('alumni_not_registered_b4')}
+                        className={`p-3 rounded-2xl border text-left transition-all ${
+                          recipientFilter === 'alumni_not_registered_b4'
+                            ? 'border-purple-600 bg-purple-50 text-purple-950 font-bold ring-1 ring-purple-600'
+                            : 'border-gray-200 hover:bg-gray-50 text-gray-700'
+                        }`}
+                      >
+                        <div className="text-xs font-bold">Alumni Belum Daftar B4</div>
+                        <div className="text-[11px] text-purple-700 font-semibold mt-0.5">
+                          {filterCounts.alumni_not_registered_b4} Alumni (Akses 24J)
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRecipientFilterChange('b4_missing_vn_file')}
+                        className={`p-3 rounded-2xl border text-left transition-all ${
+                          recipientFilter === 'b4_missing_vn_file'
+                            ? 'border-amber-600 bg-amber-50 text-amber-950 font-bold ring-1 ring-amber-600'
+                            : 'border-gray-200 hover:bg-gray-50 text-gray-700'
+                        }`}
+                      >
+                        <div className="text-xs font-bold">⚠️ File VN Hilang (B4)</div>
+                        <div className="text-[11px] text-amber-800 font-semibold mt-0.5">
+                          {filterCounts.b4_missing_vn_file} Pendaftar (Rekam Ulang)
                         </div>
                       </button>
                     </div>

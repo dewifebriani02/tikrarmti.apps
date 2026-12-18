@@ -113,7 +113,7 @@ function AudioSource({ src, className }: SafeAudioPlayerProps) {
             throw new Error('Rekaman tidak bisa diputar di browser ini. Unduh lalu coba pemutar audio di HP atau browser lain.');
           }
           if (response.status === 404 || response.status === 410) {
-            throw new Error('File rekaman tidak ditemukan di server. Hubungi admin untuk memulihkan berkas. Data pendaftaran tetap tersimpan; jangan hapus rekaman untuk mencoba memperbaikinya.');
+            throw new Error('File rekaman tidak ditemukan di server. Data pendaftaran tetap tersimpan. Jika belum dinilai, silakan klik tombol "Hapus & Rekam Ulang" di bawah untuk mengunggah ulang rekaman, atau hubungi admin untuk bantuan.');
           }
           if (response.status === 401 || response.status === 403) {
             throw new Error('Rekaman tidak dapat diakses. Muat ulang halaman dan pastikan Ukhti sudah login.');
