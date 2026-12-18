@@ -526,6 +526,11 @@ export default function PerjalananSaya() {
     // Sub-phase detailed logic & data formatting
     const hasOral = !!(registrationStatus?.hasOralSubmission);
     const hasWritten = !!(registrationStatus?.examStatus === 'completed');
+    const isOralGraded =
+      ['pass', 'fail'].includes(registrationStatus?.oralAssessmentStatus || '') ||
+      (!!registrationStatus?.selectionStatus && registrationStatus.selectionStatus !== 'pending');
+    const isBatchClosed = ['closed', 'archived', 'completed'].includes(String(batch?.status || ''));
+    const canSubmitOrUpdateOral = !isBatchClosed && !isSelectionDoneByDate && !isOralGraded;
 
     return [
       { 
@@ -561,9 +566,9 @@ export default function PerjalananSaya() {
               : (registrationStatus.needsRevision ? 'Perlu Rekam Ulang' : (hasFormPendaftaran ? 'Belum rekaman' : 'Isi form dahulu')), 
             reviewType: hasFormPendaftaran && hasOral ? 'oral' : null,
             isLocked: !hasFormPendaftaran,
-            // Show recording button if: has form AND (hasn't recorded yet, OR registration is still open allowing re-record, OR needs revision)
-            isTestAction: hasFormPendaftaran && (!hasOral || (isRegistrationStarted && !isRegistrationDone) || registrationStatus.needsRevision),
-            isTestDisabled: !isRegistrationStarted || (isRegistrationDone && !registrationStatus.needsRevision),
+            // Allow recording / re-recording until selection ends as long as not yet graded (or explicitly requested for revision)
+            isTestAction: hasFormPendaftaran && (registrationStatus.needsRevision || (!isOralGraded && (!hasOral || canSubmitOrUpdateOral))),
+            isTestDisabled: !isRegistrationStarted || (!registrationStatus.needsRevision && !canSubmitOrUpdateOral),
             testUrl: `/seleksi/rekam-suara?batchId=${batchId}${registrationStatus?.registrationId ? `&registrationId=${registrationStatus.registrationId}` : ''}`
           },
         ]
