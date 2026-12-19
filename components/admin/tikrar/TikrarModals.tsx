@@ -1,6 +1,6 @@
 'use client';
 
-import { X, CheckCircle, XCircle, Clock, Undo2, AlertCircle, FileText } from 'lucide-react';
+import { X, CheckCircle, XCircle, Clock, Undo2, AlertCircle, FileText, UserX } from 'lucide-react';
 import { TikrarTahfidz } from './types';
 import { OralAssessment } from '@/components/OralAssessment';
 import { useState, useEffect } from 'react';
@@ -491,6 +491,72 @@ export function TikrarUnapproveModal({ isOpen, onClose, onConfirm, data, isProce
                 className="flex-1 py-3 px-4 rounded-2xl font-black text-sm uppercase tracking-widest text-white bg-orange-600 hover:bg-orange-700 shadow-lg shadow-orange-200 transition-all active:scale-95 disabled:opacity-50"
               >
                 {isProcessing ? 'Memproses...' : 'BATALKAN PERSETUJUAN'}
+              </button>
+              <button
+                onClick={onClose}
+                disabled={isProcessing}
+                className="flex-1 py-3 px-4 rounded-2xl font-black text-sm uppercase tracking-widest text-gray-600 bg-gray-50 hover:bg-gray-100 transition-all active:scale-95"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface WithdrawModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  data: TikrarTahfidz | null;
+  isProcessing: boolean;
+}
+
+// Replaces the old "Hapus" action: a thalibah who withdraws keeps her registration row
+// (history, exam results, recap counts) and is only marked status = 'withdrawn'.
+export function TikrarWithdrawModal({ isOpen, onClose, onConfirm, data, isProcessing }: WithdrawModalProps) {
+  if (!isOpen || !data) return null;
+
+  return (
+    <div className="fixed z-[60] inset-0 overflow-y-auto">
+      <div className="flex items-center justify-center min-h-screen p-3 sm:p-0 text-center sm:block">
+        <div className="fixed inset-0 bg-gray-500/75 transition-opacity backdrop-blur-sm" onClick={isProcessing ? undefined : onClose}></div>
+        <span className="hidden sm:inline-block sm:align-middle sm:h-screen">&#8203;</span>
+
+        <div className="inline-block align-bottom bg-white rounded-2xl sm:rounded-3xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-gray-100 w-full">
+          <div className="bg-white p-4 sm:p-6">
+            <div className="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
+              <div className="flex-shrink-0 flex items-center justify-center h-10 w-10 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-rose-100">
+                <UserX className="h-5 w-5 sm:h-6 sm:w-6 text-rose-600" />
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-gray-900 tracking-tight">Tandai Mengundurkan Diri</h3>
+                <p className="text-xs sm:text-sm font-medium text-gray-500">
+                  &quot;{data.full_name || data.user?.full_name}&quot;
+                </p>
+              </div>
+            </div>
+
+            <div className="mb-4 sm:mb-6 space-y-2 text-xs sm:text-sm text-gray-600">
+              <p>
+                Status pendaftaran akan diubah menjadi <strong>Mengundurkan Diri</strong>. Data pendaftaran, rekaman,
+                dan riwayatnya <strong>tidak dihapus</strong>, sehingga rekap tetap rapi.
+              </p>
+              <p className="text-gray-500">
+                Salah klik? Kembalikan lewat tombol <strong>Edit</strong> lalu ubah kolom Status.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row-reverse gap-3">
+              <button
+                onClick={onConfirm}
+                disabled={isProcessing}
+                className="flex-1 py-3 px-4 rounded-2xl font-black text-sm uppercase tracking-widest text-white bg-rose-600 hover:bg-rose-700 shadow-lg shadow-rose-200 transition-all active:scale-95 disabled:opacity-50"
+              >
+                {isProcessing ? 'Memproses...' : 'Ya, Mengundurkan Diri'}
               </button>
               <button
                 onClick={onClose}

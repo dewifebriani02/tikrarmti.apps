@@ -9,9 +9,8 @@ import { TikrarTahfidz, TikrarStatsData as TikrarStatsType, TikrarSortOption, Ti
 import { TikrarStats } from './TikrarStats';
 import { TikrarFilters } from './TikrarFilters';
 import { TikrarTable } from './TikrarTable';
-import { TikrarReviewModal, TikrarBulkConfirmModal, TikrarUnapproveModal } from './TikrarModals';
+import { TikrarReviewModal, TikrarBulkConfirmModal, TikrarUnapproveModal, TikrarWithdrawModal } from './TikrarModals';
 import { AdminCrudModal } from '@/components/AdminCrudModal';
-import { AdminDeleteModal } from '@/components/AdminDeleteModal';
 import { useJuzOptions } from '@/hooks/useJuzOptions';
 import { useAlumniRegistrationAccess } from '@/hooks/useAlumniRegistrationAccess';
 
@@ -30,7 +29,8 @@ export function TikrarTab({ user }: { user: any }) {
   const [selectedRegistration, setSelectedRegistration] = useState<TikrarTahfidz | null>(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showWithdrawModal, setShowWithdrawModal] = useState(false);
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [showUnapproveModal, setShowUnapproveModal] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [bulkAction, setBulkAction] = useState<'approve' | 'reject' | null>(null);
@@ -240,24 +240,30 @@ export function TikrarTab({ user }: { user: any }) {
   }, [tikrar]);
 
   // Handlers
-  const handleAction = (action: 'review' | 'edit' | 'delete' | 'unapprove', data: TikrarTahfidz) => {
+  const handleAction = (action: 'review' | 'edit' | 'withdraw' | 'unapprove', data: TikrarTahfidz) => {
     setSelectedRegistration(data);
     if (action === 'review') setShowReviewModal(true);
     if (action === 'edit') setShowEditModal(true);
-    if (action === 'delete') setShowDeleteModal(true);
+    if (action === 'withdraw') setShowWithdrawModal(true);
     if (action === 'unapprove') setShowUnapproveModal(true);
   };
 
-  const handleDeleteConfirm = async () => {
+  // Withdrawal replaces deletion in the admin UI: keep the row and its history, only mark it.
+  const handleWithdrawConfirm = async () => {
     if (!selectedRegistration) return;
+    setIsWithdrawing(true);
     try {
-      await apiRequest(`/api/admin/tikrar/${selectedRegistration.id}`, { method: 'DELETE' });
-      toast.success('Pendaftaran berhasil dihapus');
+      await apiRequest(`/api/admin/tikrar/${selectedRegistration.id}`, {
+        method: 'PATCH',
+        body: { status: 'withdrawn' },
+      });
+      toast.success(`${selectedRegistration.full_name || 'Thalibah'} ditandai Mengundurkan Diri`);
       fetchTikrarData();
     } catch (error: any) {
-      toast.error('Gagal menghapus: ' + error.message);
+      toast.error('Gagal mengubah status: ' + error.message);
     } finally {
-      setShowDeleteModal(false);
+      setIsWithdrawing(false);
+      setShowWithdrawModal(false);
       setSelectedRegistration(null);
     }
   };
@@ -433,12 +439,12 @@ export function TikrarTab({ user }: { user: any }) {
         setRejectionReason={setBulkRejectionReason}
       />
 
-      <AdminDeleteModal
-        isOpen={showDeleteModal}
-        onClose={() => setShowDeleteModal(false)}
-        onConfirm={handleDeleteConfirm}
-        title="Hapus Pendaftaran Tikrar"
-        message={`Apakah Ukhti yakin ingin menghapus pendaftaran "${selectedRegistration?.full_name}"? Untuk thalibah yang mengundurkan diri, disarankan ubah Status menjadi "Withdrawn" lewat tombol Edit agar riwayat data tetap terjaga.`}
+      <TikrarWithdrawModal
+        isOpen={showWithdrawModal}
+        onClose={() => setShowWithdrawModal(false)}
+        onConfirm={handleWithdrawConfirm}
+        data={selectedRegistration}
+        isProcessing={isWithdrawing}
       />
 
       <AdminCrudModal

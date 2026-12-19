@@ -1,13 +1,13 @@
 'use client';
 
-import { CheckCircle, Edit, Trash2, MessageSquare, AlertTriangle, FileText, Mic, Users, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
+import { CheckCircle, Edit, UserX, MessageSquare, AlertTriangle, FileText, Mic, Users, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
 import { TikrarTahfidz, TikrarSortOption } from './types';
 import { cn } from '@/lib/utils';
 
 interface TikrarTableProps {
   tikrar: TikrarTahfidz[];
   isLoading: boolean;
-  onAction: (action: 'review' | 'edit' | 'delete' | 'unapprove', data: TikrarTahfidz) => void;
+  onAction: (action: 'review' | 'edit' | 'withdraw' | 'unapprove', data: TikrarTahfidz) => void;
   selectedIds: string[];
   onSelectAll: (checked: boolean) => void;
   onSelectOne: (id: string, checked: boolean) => void;
@@ -247,13 +247,16 @@ export function TikrarTable({
                     <Edit className="h-3.5 w-3.5" />
                   </button>
 
-                  <button
-                    onClick={() => onAction('delete', t)}
-                    className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs transition-colors border border-red-100"
-                    title="Hapus"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  {t.status !== 'withdrawn' && (
+                    <button
+                      onClick={() => onAction('withdraw', t)}
+                      className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs transition-colors border border-rose-100"
+                      title="Tandai Mengundurkan Diri"
+                      aria-label="Tandai Mengundurkan Diri"
+                    >
+                      <UserX className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -511,14 +514,16 @@ export function TikrarTable({
                           <Edit className="h-3.5 w-3.5" />
                           Edit
                         </button>
-                        <button
-                          onClick={() => onAction('delete', t)}
-                          className="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-medium text-xs flex items-center gap-1 transition-colors border border-red-100"
-                          title="Hapus"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Hapus
-                        </button>
+                        {t.status !== 'withdrawn' && (
+                          <button
+                            onClick={() => onAction('withdraw', t)}
+                            className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium text-xs flex items-center gap-1 transition-colors border border-rose-100"
+                            title="Tandai Mengundurkan Diri"
+                          >
+                            <UserX className="h-3.5 w-3.5" />
+                            Mundur
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
