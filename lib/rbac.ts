@@ -138,10 +138,17 @@ export function hasMinimumRank(context: AuthorizationContext, minRank: number): 
 }
 
 /**
- * Check if user is admin (has admin role or is owner).
+ * Check if user is admin (has admin/super_admin role or is owner).
  */
 export function isUserAdmin(context: AuthorizationContext): boolean {
-  return hasRole(context, 'admin');
+  return hasAnyRole(context, ['admin', 'super_admin']);
+}
+
+/**
+ * Check if user is superadmin (has super_admin role or is owner).
+ */
+export function isUserSuperAdmin(context: AuthorizationContext): boolean {
+  return hasRole(context, 'super_admin');
 }
 
 /**
@@ -223,7 +230,24 @@ export async function requireMinimumRank(minRank: number, response?: NextRespons
  * Protect API route - require admin access.
  */
 export async function requireAdmin(response?: NextResponse) {
-  return requireRole('admin', response);
+  return requireAnyRole(['admin', 'super_admin'], response);
+}
+
+/**
+ * Protect API route - require superadmin access only.
+ */
+export async function requireSuperAdmin(response?: NextResponse) {
+  const context = await getAuthorizationContext({ response });
+
+  if (!context) {
+    return ApiResponses.unauthorized('Authentication required');
+  }
+
+  if (!isUserSuperAdmin(context)) {
+    return ApiResponses.forbidden('Hanya Superadmin yang dapat melakukan aksi ini');
+  }
+
+  return null;
 }
 
 // =====================================================
@@ -258,7 +282,7 @@ export async function validateActionAnyRole(requiredRoles: UserRole[]): Promise<
 }
 
 export async function validateActionAdmin(): Promise<AuthorizationContext> {
-  return validateActionRole('admin');
+  return validateActionAnyRole(['admin', 'super_admin']);
 }
 
 // Aliases for compatibility

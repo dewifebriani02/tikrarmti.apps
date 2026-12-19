@@ -137,6 +137,24 @@ export function isMuallimah(userRole: string | string[] | null | undefined): boo
 }
 
 /**
+ * Memeriksa apakah objek user memiliki peran super_admin.
+ */
+export function isSuperAdminUser(
+  user?: {
+    role?: string | null;
+    primaryRole?: string | null;
+    roles?: string[] | null;
+  } | null
+): boolean {
+  if (!user) return false;
+  return (
+    hasRole(user.roles || [], 'super_admin') ||
+    hasRole(user.role, 'super_admin') ||
+    hasRole(user.primaryRole, 'super_admin')
+  );
+}
+
+/**
  * Memeriksa apakah user berhak membuka/mengelola Kelas Berbayar Mu'allimah MTI.
  * Hanya Mu'allimah terverifikasi (sudah memiliki role 'muallimah') atau Admin/Super Admin.
  */
@@ -224,6 +242,7 @@ export function consolidateRoles(
     const normalizedEmail = userEmail.toLowerCase().trim();
     if (ownerEmails.includes(normalizedEmail)) {
       roles.add('admin');
+      roles.add('super_admin');
     }
   }
 

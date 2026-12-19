@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
 import { apiRequest } from '@/lib/fetch-wrapper';
+import { isSuperAdminUser } from '@/lib/roles';
 import { Clock, Sparkles, Lock, Unlock } from 'lucide-react';
 
 import { TikrarTahfidz, TikrarStatsData as TikrarStatsType, TikrarSortOption, TikrarVnStatusFilter } from './types';
@@ -11,11 +12,13 @@ import { TikrarFilters } from './TikrarFilters';
 import { TikrarTable } from './TikrarTable';
 import { TikrarReviewModal, TikrarBulkConfirmModal, TikrarUnapproveModal, TikrarWithdrawModal } from './TikrarModals';
 import { AdminCrudModal } from '@/components/AdminCrudModal';
+import { AdminDeleteModal } from '@/components/AdminDeleteModal';
 import { useJuzOptions } from '@/hooks/useJuzOptions';
 import { useAlumniRegistrationAccess } from '@/hooks/useAlumniRegistrationAccess';
 
 export function TikrarTab({ user }: { user: any }) {
   const { juzOptions } = useJuzOptions();
+  const canDelete = isSuperAdminUser(user);
 
   // State
   const [rawTikrar, setRawTikrar] = useState<TikrarTahfidz[]>([]);
@@ -31,6 +34,7 @@ export function TikrarTab({ user }: { user: any }) {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showUnapproveModal, setShowUnapproveModal] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [bulkAction, setBulkAction] = useState<'approve' | 'reject' | null>(null);
@@ -240,15 +244,17 @@ export function TikrarTab({ user }: { user: any }) {
   }, [tikrar]);
 
   // Handlers
-  const handleAction = (action: 'review' | 'edit' | 'withdraw' | 'unapprove', data: TikrarTahfidz) => {
+  const handleAction = (action: 'review' | 'edit' | 'withdraw' | 'delete' | 'unapprove', data: TikrarTahfidz) => {
+    if (action === 'delete' && !canDelete) return;
     setSelectedRegistration(data);
     if (action === 'review') setShowReviewModal(true);
     if (action === 'edit') setShowEditModal(true);
     if (action === 'withdraw') setShowWithdrawModal(true);
+    if (action === 'delete') setShowDeleteModal(true);
     if (action === 'unapprove') setShowUnapproveModal(true);
   };
 
-  // Withdrawal replaces deletion in the admin UI: keep the row and its history, only mark it.
+  // Withdrawal replaces deletion for regular admins: keep the row and its history, only mark it.
   const handleWithdrawConfirm = async () => {
     if (!selectedRegistration) return;
     setIsWithdrawing(true);
@@ -265,6 +271,20 @@ export function TikrarTab({ user }: { user: any }) {
       setIsWithdrawing(false);
       setShowWithdrawModal(false);
       setSelectedRegistration(null);
+    }
+  };
+
+  // Permanent deletion is restricted to Superadmin only (enforced in both UI and API).
+  const handleDeleteConfirm = async () => {
+    if (!selectedRegistration || !canDelete) return;
+    try {
+      await apiRequest(`/api/admin/tikrar/${selectedRegistration.id}`, { method: 'DELETE' });
+      toast.success('Pendaftaran berhasil dihapus permanen');
+      fetchTikrarData();
+      setSelectedRegistration(null);
+    } catch (error: any) {
+      toast.error('Gagal menghapus: ' + error.message);
+      throw error;
     }
   };
 
@@ -404,6 +424,7 @@ export function TikrarTab({ user }: { user: any }) {
         tikrar={tikrar}
         isLoading={isLoading}
         onAction={handleAction}
+        canDelete={canDelete}
         selectedIds={selectedIds}
         onSelectAll={handleSelectAll}
         onSelectOne={handleSelectOne}
@@ -446,6 +467,19 @@ export function TikrarTab({ user }: { user: any }) {
         data={selectedRegistration}
         isProcessing={isWithdrawing}
       />
+
+      {canDelete && (
+        <AdminDeleteModal
+          isOpen={showDeleteModal}
+          onClose={() => {
+            setShowDeleteModal(false);
+            setSelectedRegistration(null);
+          }}
+          onConfirm={handleDeleteConfirm}
+          title="Hapus Permanen Pendaftaran Tikrar"
+          message={`Apakah Ukhti yakin ingin menghapus permanen pendaftaran "${selectedRegistration?.full_name || selectedRegistration?.user?.full_name || 'Thalibah'}" beserta data daftar ulangnya? Untuk thalibah yang mengundurkan diri, gunakan tombol "Mundur" agar riwayat data dan rekap tetap terjaga.`}
+        />
+      )}
 
       <AdminCrudModal
         isOpen={showEditModal}

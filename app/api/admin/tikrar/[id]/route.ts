@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
-import { requireAdmin } from '@/lib/rbac';
+import { requireAdmin, requireSuperAdmin } from '@/lib/rbac';
 import { transaction } from '@/lib/db';
 import { deleteDaftarUlangSubmissions } from '@/lib/daftar-ulang-cleanup';
 import { upgradeRegistrationsUsersToThalibah } from '@/lib/thalibah-role-guard';
@@ -37,7 +37,7 @@ export async function GET(
       .eq('id', user.id)
       .single();
 
-    if (dbError || !userData || !userData.roles?.includes('admin')) {
+    if (dbError || !userData || (!userData.roles?.includes('admin') && !userData.roles?.includes('super_admin'))) {
       console.error('Admin check failed:', dbError, userData);
       return NextResponse.json(
         { error: 'Forbidden - Admin access required' },
@@ -261,14 +261,14 @@ export async function PATCH(
 }
 
 /**
- * DELETE /api/admin/tikrar/[id] — admin deletes a tikrar registration.
+ * DELETE /api/admin/tikrar/[id] — superadmin only deletes a tikrar registration.
  */
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authError = await requireAdmin();
+    const authError = await requireSuperAdmin();
     if (authError) return authError;
 
     const { id } = await params;
