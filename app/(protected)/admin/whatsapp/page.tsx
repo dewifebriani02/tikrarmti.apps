@@ -337,7 +337,7 @@ Ykh. Ukhti *{nama}*,
 
 Semoga hafalan dan muroja'ah Juz *{juz}* Ukhti senantiasa dimudahkan oleh Allah Ta'ala.
 
-Mengingatkan kembali seluruh thalibah aktif MTI untuk melengkapi pengisian Jurnal Harian Tikrar pekan ini sebelum evaluasi mingguan ditutup oleh Musyrifah:
+Mengingatkan kembali seluruh thalibah aktif MTI untuk melengkapi pengisian Jurnal Harian Tikrar pekan ini sebelum evaluasi pekanan ditutup oleh Musyrifah:
 🔗 https://markaztikrar.id/jurnal-harian
 
 *(Pesan otomatis dari sistem)*

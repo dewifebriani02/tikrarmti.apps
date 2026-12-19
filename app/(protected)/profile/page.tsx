@@ -1075,7 +1075,7 @@ function MuallimahProfileFields({
             id="backup_schedule"
             value={data.backup_schedule || ''}
             onChange={(e) => handleChange('backup_schedule', e.target.value)}
-            placeholder="Contoh: Sabtu-Minggu, 09:00-11:00 WIB"
+            placeholder="Contoh: Sabtu-Ahad, 09:00-11:00 WIB"
           />
         </div>
 
@@ -1178,7 +1178,7 @@ function MusyrifahProfileFields({
             id="backup_schedule"
             value={data.backup_schedule || ''}
             onChange={(e) => handleChange('backup_schedule', e.target.value)}
-            placeholder="Contoh: Sabtu-Minggu, 09:00-11:00 WIB"
+            placeholder="Contoh: Sabtu-Ahad, 09:00-11:00 WIB"
           />
         </div>
 

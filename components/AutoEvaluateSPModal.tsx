@@ -59,7 +59,7 @@ export function AutoEvaluateSPModal({
       if (res.ok && data.success) {
         setEvaluationData(data);
       } else {
-        toast.error(data.error || 'Gagal memuat evaluasi mingguan');
+        toast.error(data.error || 'Gagal memuat evaluasi pekanan');
       }
     } catch (e: any) {
       toast.error('Terjadi kesalahan saat memuat preview evaluasi');
@@ -135,7 +135,7 @@ export function AutoEvaluateSPModal({
                 </span>
               </div>
               <p className="text-xs text-emerald-200/80 font-medium mt-0.5">
-                Audit kepatuhan jurnal mingguan (<strong className="text-white">4 blok/pekan</strong>) & terbitkan SP bertahap (SP1 → SP2 → SP3)
+                Audit kepatuhan jurnal pekanan (<strong className="text-white">4 blok/pekan</strong>) & terbitkan SP bertahap (SP1 → SP2 → SP3)
               </p>
             </div>
           </div>

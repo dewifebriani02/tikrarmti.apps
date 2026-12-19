@@ -190,7 +190,7 @@ export function EditHalaqahModal({ halaqah, onClose, onSuccess }: EditHalaqahMod
   };
 
   const getDayName = (dayNum: number) => {
-    const days = ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+    const days = ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Ahad'];
     return days[dayNum] || '-';
   };
 
@@ -471,7 +471,7 @@ export function EditHalaqahModal({ halaqah, onClose, onSuccess }: EditHalaqahMod
                   <option value="4">Kamis</option>
                   <option value="5">Jumat</option>
                   <option value="6">Sabtu</option>
-                  <option value="7">Minggu</option>
+                  <option value="7">Ahad</option>
                 </select>
               </div>
 

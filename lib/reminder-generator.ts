@@ -1,3 +1,4 @@
+import { withAhad } from '@/lib/utils/day-name';
 import { extractPraTikrarProgramDetail } from './pra-tikrar';
 
 export interface HalaqahForReminder {
@@ -127,7 +128,7 @@ export function generateHalaqahReminder(halaqah: HalaqahForReminder, date: Date 
     : `🌟  𝐓𝐈𝐊𝐑𝐀𝐑  *JUZ ${juz}* 🌟`;
   
   const muallimah_name = toTitleCase(halaqah.muallimah?.nama_kunyah || halaqah.muallimah?.full_name || '');
-  const day_name = getDayName(halaqah.day_of_week) || new Intl.DateTimeFormat('id-ID', { weekday: 'long', timeZone: 'Asia/Jakarta' }).format(date);
+  const day_name = getDayName(halaqah.day_of_week) || withAhad(new Intl.DateTimeFormat('id-ID', { weekday: 'long', timeZone: 'Asia/Jakarta' }).format(date));
   
   const tanggal_masehi = getMasehiDate(date);
   const tanggal_hijri = getHijriDate(date);
@@ -221,7 +222,7 @@ ${studentList}
 }
 
 export function generateDailyReminder(batchName: string, halaqahs: HalaqahForReminder[], date: Date = new Date(), coordinatorName: string = ''): string {
-  const day_name = new Intl.DateTimeFormat('id-ID', { weekday: 'long', timeZone: 'Asia/Jakarta' }).format(date).toUpperCase();
+  const day_name = withAhad(new Intl.DateTimeFormat('id-ID', { weekday: 'long', timeZone: 'Asia/Jakarta' }).format(date)).toUpperCase();
   const date_masehi = getMasehiDate(date).toUpperCase();
   
   const sortedHalaqahs = [...halaqahs].sort((a, b) => {
@@ -292,7 +293,7 @@ export function generateLaporanKelas(halaqah: HalaqahForReminder, date: Date = n
   const juz = halaqah.preferred_juz || '';
   const muallimah_name = toTitleCase(halaqah.muallimah?.nama_kunyah || halaqah.muallimah?.full_name || '');
   const time = formatTimeShort(halaqah.start_time);
-  const day = getDayName(halaqah.day_of_week) || new Intl.DateTimeFormat('id-ID', { weekday: 'long', timeZone: 'Asia/Jakarta' }).format(date);
+  const day = getDayName(halaqah.day_of_week) || withAhad(new Intl.DateTimeFormat('id-ID', { weekday: 'long', timeZone: 'Asia/Jakarta' }).format(date));
   const dateStr = getMasehiDate(date);
   const tanggal_hijri = getHijriDate(date);
   
@@ -352,7 +353,7 @@ export function generateMuallimahReminder(halaqah: HalaqahForReminder, date: Dat
   const classLabel = isPraTahfidz
     ? `Pra Tikrar Umum${praDetail ? ` (${praDetail})` : ''}`
     : `Tikrar Tahfidz Juz ${juz}`;
-  const dayName = getDayName(halaqah.day_of_week) || new Intl.DateTimeFormat('id-ID', { weekday: 'long', timeZone: 'Asia/Jakarta' }).format(date);
+  const dayName = getDayName(halaqah.day_of_week) || withAhad(new Intl.DateTimeFormat('id-ID', { weekday: 'long', timeZone: 'Asia/Jakarta' }).format(date));
   const tanggalMasehi = getMasehiDate(date);
   const time = formatTimeShort(halaqah.start_time);
   const tanggalHijri = getHijriDate(date);

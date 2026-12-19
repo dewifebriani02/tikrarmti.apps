@@ -1,3 +1,4 @@
+import { withAhad } from '@/lib/utils/day-name';
 import { requireAdmin, getAuthorizationContext } from '@/lib/rbac';
 import { ApiResponses } from '@/lib/api-responses';
 import { NextRequest, NextResponse } from 'next/server';
@@ -12,7 +13,7 @@ interface RouteContext {
 }
 
 function formatGroupReport(ticket: DevTicketType, summary: string, filesChanged?: string, commitHash?: string) {
-  const dateStr = new Date().toLocaleDateString('id-ID', {
+  const dateStr = withAhad(new Date().toLocaleDateString('id-ID', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -20,7 +21,7 @@ function formatGroupReport(ticket: DevTicketType, summary: string, filesChanged?
     hour: '2-digit',
     minute: '2-digit',
     timeZone: 'Asia/Jakarta',
-  });
+  }));
 
   return `*Laporan Deployment & Rilis Fitur MTI* 🚀
 ━━━━━━━━━━━━━━━━━━━━

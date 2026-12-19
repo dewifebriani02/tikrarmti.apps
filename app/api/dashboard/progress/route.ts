@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
 
     // Build weekly progress (simplified - can be enhanced with actual weekly data)
     const weeklyProgress = [
-      { week: 'Minggu 1', target: 7, actual: completedDays, percentage: Math.min(100, percentage) },
+      { week: 'Pekan 1', target: 7, actual: completedDays, percentage: Math.min(100, percentage) },
     ]
 
     // Build milestones based on registration statuses

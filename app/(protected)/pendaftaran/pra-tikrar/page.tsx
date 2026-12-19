@@ -1500,7 +1500,7 @@ export default function ThalibahBatch2Page() {
           </div>
  
           <div>
-            <p><strong>📌 Kewajiban Mingguan:</strong></p>
+            <p><strong>📌 Kewajiban Pekanan:</strong></p>
             <ul className="ml-4 mt-2 space-y-1">
               <li>• Mendengarkan atau membaca tafsir 1 halaman hafalan</li>
               <li>• Menulis tangan 1 halaman yang dihafalkan pekan tersebut</li>

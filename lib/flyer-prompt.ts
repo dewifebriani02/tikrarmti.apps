@@ -1,3 +1,4 @@
+import { withAhad } from '@/lib/utils/day-name';
 import { formatMuallimahName } from './roles';
 
 export function calculateEstimatedEndDate(
@@ -55,13 +56,13 @@ export function formatPaidClassDate(
     const [y, m, d] = clean.split('-').map(Number);
     const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
     if (style === 'long') {
-      return new Intl.DateTimeFormat('id-ID', {
+      return withAhad(new Intl.DateTimeFormat('id-ID', {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
         year: 'numeric',
         timeZone: 'Asia/Jakarta',
-      }).format(dt);
+      }).format(dt));
     }
     return new Intl.DateTimeFormat('id-ID', {
       day: 'numeric',

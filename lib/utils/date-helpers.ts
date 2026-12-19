@@ -141,7 +141,7 @@ export function formatDateIndo(dateString: string): string {
  */
 export function formatDateWithDayIndo(dateString: string): string {
   const date = toWIBDate(dateString);
-  const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const days = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const months = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
@@ -162,7 +162,7 @@ export function formatDateWithDayIndo(dateString: string): string {
  */
 export function getDayNameIndo(dateString: string): string {
   const date = toWIBDate(dateString);
-  const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const days = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   return days[date.getDay()];
 }
 

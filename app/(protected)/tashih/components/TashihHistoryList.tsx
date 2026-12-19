@@ -1,5 +1,6 @@
 'use client'
 
+import { withAhad } from '@/lib/utils/day-name';
 import React, { useState, useMemo } from 'react'
 import { Card } from '@/components/ui/card'
 import { 
@@ -242,12 +243,12 @@ export function TashihHistoryList({
             }
 
             const isLuar = r.lokasi === 'luar' || r.asal_bimbingan === 'luar' || r.asal_bimbingan === 'eksternal'
-            const formattedDate = new Date(r.waktu_tashih || (r as any).created_at).toLocaleDateString('id-ID', {
+            const formattedDate = withAhad(new Date(r.waktu_tashih || (r as any).created_at).toLocaleDateString('id-ID', {
               weekday: 'short',
               day: 'numeric',
               month: 'short',
               year: 'numeric'
-            })
+            }))
 
             return (
               <Card

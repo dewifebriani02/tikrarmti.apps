@@ -739,7 +739,7 @@ function MusyrifahRegistrationContent() {
                         Komitmen Waktu
                       </Label>
                       <p className="text-sm text-gray-600">
-                        Saya bersedia meluangkan waktu minimal 15 jam/minggu untuk tugas musyrifah dan pembinaan
+                        Saya bersedia meluangkan waktu minimal 15 jam/pekan untuk tugas musyrifah dan pembinaan
                       </p>
                     </div>
                   </div>

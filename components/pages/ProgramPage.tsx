@@ -344,7 +344,7 @@ export default function ProgramPage() {
                 {program.duration_weeks && (
                   <div className="flex justify-between">
                     <span className="text-gray-500">Durasi:</span>
-                    <span className="font-medium">{program.duration_weeks} minggu</span>
+                    <span className="font-medium">{program.duration_weeks} pekan</span>
                   </div>
                 )}
                 {program.max_thalibah && (

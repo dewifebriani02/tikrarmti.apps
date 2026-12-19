@@ -47,7 +47,7 @@ interface HalaqahFormData {
 }
 
 const DAYS = [
-  'Minggu',
+  'Ahad',
   'Senin',
   'Selasa',
   'Rabu',

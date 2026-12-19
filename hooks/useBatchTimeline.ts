@@ -254,7 +254,7 @@ export function useBatchTimeline(batchId: string | null, options?: UseBatchTimel
         dateRange: `Pekan 1 (${formatDateRange(batch.first_week_start_date, batch.first_week_end_date)})`,
         status,
         type: 'learning',
-        description: 'Minggu pertama pembelajaran - Tashih',
+        description: 'Pekan pertama pembelajaran - Tashih',
         action: {
           type: 'link',
           href: '/tashih',
@@ -291,7 +291,7 @@ export function useBatchTimeline(batchId: string | null, options?: UseBatchTimel
         dateRange: `Pekan 2-11 (${formatDateRange(week2StartStr, week11EndStr)})`,
         status,
         type: 'learning',
-        description: '10 minggu pembelajaran inti - Hafalan & Muraja\'ah',
+        description: '10 pekan pembelajaran inti - Hafalan & Muraja\'ah',
         action: {
           type: 'link',
           href: '/jurnal-harian',
@@ -319,7 +319,7 @@ export function useBatchTimeline(batchId: string | null, options?: UseBatchTimel
         dateRange: `Pekan 12 (${formatDateRange(batch.review_week_start_date, batch.review_week_end_date)})`,
         status,
         type: 'learning',
-        description: 'Minggu pengulangan dan persiapan ujian',
+        description: 'Pekan pengulangan dan persiapan ujian',
         action: {
           type: 'link',
           href: '/jurnal-harian',

@@ -228,7 +228,7 @@ export default function UjianPage() {
               </div>
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-green-300">
-                  {activeTab === 'pekanan' ? 'EVALUASI MINGGUAN' : 'UJIAN KELULUSAN SYAHADAH'}
+                  {activeTab === 'pekanan' ? 'EVALUASI PEKANAN' : 'UJIAN KELULUSAN SYAHADAH'}
                 </span>
                 <h2 className="text-base sm:text-lg font-black text-white tracking-wide">
                   {activeTab === 'pekanan' ? 'Jadwal Evaluasi Pekanan' : 'Portal Ujian Akhir Thalibah'}

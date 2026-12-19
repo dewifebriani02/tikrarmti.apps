@@ -1,5 +1,6 @@
 'use client';
 
+import { withAhad } from '@/lib/utils/day-name';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -618,7 +619,7 @@ export function HalaqahManagementTab() {
         </head>
         <body>
           <h1>Halaqah Data Report</h1>
-          <div class="meta">Generated on ${new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Jakarta' })}</div>
+          <div class="meta">Generated on ${withAhad(new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Jakarta' }))}</div>
           <div class="meta">Total Halaqahs: ${dataToExport.length}</div>
 
           <table>

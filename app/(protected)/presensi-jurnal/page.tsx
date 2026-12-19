@@ -1,5 +1,6 @@
 'use client';
 
+import { withAhad } from '@/lib/utils/day-name';
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -2012,7 +2013,7 @@ function SuratPeringatanDetailModal({
                 <span className="text-gray-400 font-bold uppercase tracking-wider block">Tanggal Dikeluarkan</span>
                 <span className="text-gray-800 font-bold">
                   {entry.issued_at
-                    ? new Date(entry.issued_at).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+                    ? withAhad(new Date(entry.issued_at).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
                     : '-'}
                 </span>
               </div>
@@ -2839,7 +2840,7 @@ Barakallahufiikunna..
  🔸𝗠𝗔𝗥𝗞𝗔𝗭 𝗧𝗜𝗞𝗥𝗔𝗥 𝗜𝗡𝗗𝗢𝗡𝗘𝗦𝗜𝗔🔸
 ╚════════════════❀◎🎓◎❀╝
 
-*APRESIASI LAPORAN JURNAL MINGGUAN TIKRAR*
+*APRESIASI LAPORAN JURNAL PEKANAN TIKRAR*
 ${dateStr}
 
 السلام عليكم ورحمة الله وبركاته
@@ -2881,7 +2882,7 @@ Tetap semangat untuk pekan-pekan berikutnya!
       {/* Reminder Chat Template Button */}
       <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-emerald-50/50 border-b border-emerald-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-bold text-emerald-800">📋 Template Chat Mingguan</p>
+          <p className="text-xs font-bold text-emerald-800">📋 Template Chat Pekanan</p>
           <p className="text-[10px] text-emerald-600 mt-0.5">Salin template WA untuk reminder yang belum tuntas, dan apresiasi untuk yang sudah 100%.</p>
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap sm:flex-nowrap">

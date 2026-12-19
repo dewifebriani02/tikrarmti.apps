@@ -1,3 +1,4 @@
+import { withAhad } from '@/lib/utils/day-name';
 import { query } from '@/lib/db';
 import { whatsappService, normalizePhoneNumber } from '@/lib/services/whatsapp';
 import { getWhatsAppAutoMessagesConfig } from '@/lib/services/whatsapp-auto-settings';
@@ -198,13 +199,13 @@ export function formatIndonesianDate(dateStr: string): string {
   try {
     const [y, m, d] = dateStr.split('-').map(Number);
     const dateObj = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-    return new Intl.DateTimeFormat('id-ID', {
+    return withAhad(new Intl.DateTimeFormat('id-ID', {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
       year: 'numeric',
       timeZone: 'Asia/Jakarta'
-    }).format(dateObj);
+    }).format(dateObj));
   } catch {
     return dateStr;
   }

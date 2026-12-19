@@ -1,5 +1,6 @@
 'use client';
 
+import { withAhad } from '@/lib/utils/day-name';
 import React, { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import {
@@ -125,7 +126,7 @@ function formatWibShort(iso: string): string {
 function formatWibFull(iso: string): string {
   try {
     return (
-      new Date(iso).toLocaleString('id-ID', {
+      withAhad(new Date(iso).toLocaleString('id-ID', {
         timeZone: 'Asia/Jakarta',
         weekday: 'short',
         day: '2-digit',
@@ -134,7 +135,7 @@ function formatWibFull(iso: string): string {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
-      }) + ' WIB'
+      })) + ' WIB'
     );
   } catch {
     return iso;

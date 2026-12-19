@@ -1,3 +1,4 @@
+import { withAhad } from '@/lib/utils/day-name';
 import fs from 'fs';
 import path from 'path';
 import { requireAdmin } from '@/lib/rbac';
@@ -42,13 +43,13 @@ function formatTimestampWib(isoStr?: string | null, fallbackLabel: string = '-')
   if (!isoStr) return fallbackLabel;
   const d = new Date(isoStr);
   if (isNaN(d.getTime())) return fallbackLabel;
-  const datePart = new Intl.DateTimeFormat('id-ID', {
+  const datePart = withAhad(new Intl.DateTimeFormat('id-ID', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     timeZone: 'Asia/Jakarta',
-  }).format(d);
+  }).format(d));
   const timePart = new Intl.DateTimeFormat('id-ID', {
     hour: '2-digit',
     minute: '2-digit',

@@ -36,14 +36,15 @@ export function formatSchedule(scheduleStr: string | null | undefined): string {
     'kamis': { name: 'Kamis', color: '#10B981' },    // Green
     'jumat': { name: 'Jumat', color: '#3B82F6' },    // Blue
     'sabtu': { name: 'Sabtu', color: '#6366F1' },    // Indigo
-    'minggu': { name: 'Minggu', color: '#8B5CF6' },  // Purple
+    'minggu': { name: 'Ahad', color: '#8B5CF6' },  // Purple
+    'ahad': { name: 'Ahad', color: '#8B5CF6' },
     'monday': { name: 'Senin', color: '#EF4444' },
     'tuesday': { name: 'Selasa', color: '#F97316' },
     'wednesday': { name: 'Rabu', color: '#FBBF24' },
     'thursday': { name: 'Kamis', color: '#10B981' },
     'friday': { name: 'Jumat', color: '#3B82F6' },
     'saturday': { name: 'Sabtu', color: '#6366F1' },
-    'sunday': { name: 'Minggu', color: '#8B5CF6' }
+    'sunday': { name: 'Ahad', color: '#8B5CF6' }
   };
 
   const getColoredDay = (dayStr: string) => {
