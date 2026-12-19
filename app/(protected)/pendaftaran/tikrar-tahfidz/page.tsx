@@ -279,12 +279,12 @@ export default function ThalibahBatch2Page() {
     const now = new Date()
     const parseEnd = (d?: string | null) => {
       if (!d) return null
-      const m = d.match(/^(\d{4}-\d{2}-\d{2})/)
+      const m = String(d).match(/^(\d{4}-\d{2}-\d{2})/)
       return m ? new Date(`${m[1]}T23:59:59+07:00`) : new Date(d)
     }
     const parseStart = (d?: string | null) => {
       if (!d) return null
-      const m = d.match(/^(\d{4}-\d{2}-\d{2})/)
+      const m = String(d).match(/^(\d{4}-\d{2}-\d{2})/)
       return m ? new Date(`${m[1]}T00:00:00+07:00`) : new Date(d)
     }
     const start = parseStart(activeBatchData.registration_start_date)
@@ -1846,7 +1846,7 @@ export default function ThalibahBatch2Page() {
           </div>
  
           <div>
-            <p><strong>📌 Kewajiban Mingguan:</strong></p>
+            <p><strong>📌 Kewajiban Pekanan:</strong></p>
             <ul className="ml-4 mt-2 space-y-1">
               <li>• Mendengarkan atau membaca tafsir 1 halaman hafalan</li>
               <li>• Menulis tangan 1 halaman yang dihafalkan pekan tersebut</li>

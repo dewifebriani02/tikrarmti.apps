@@ -1,3 +1,4 @@
+import { withAhad } from '@/lib/utils/day-name';
 import { query, queryOne } from '@/lib/db';
 
 export const ALUMNI_ACCESS_SETTING_KEY = 'alumni_registration_window';
@@ -26,13 +27,13 @@ export function formatWibDateTime(isoStr?: string | null): string | null {
   if (!isoStr) return null;
   const d = new Date(isoStr);
   if (isNaN(d.getTime())) return null;
-  const datePart = new Intl.DateTimeFormat('id-ID', {
+  const datePart = withAhad(new Intl.DateTimeFormat('id-ID', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     timeZone: 'Asia/Jakarta',
-  }).format(d);
+  }).format(d));
   const timePart = new Intl.DateTimeFormat('id-ID', {
     hour: '2-digit',
     minute: '2-digit',
@@ -55,21 +56,36 @@ export function isWindowCurrentlyActive(
   return true;
 }
 
+type DateLike = string | Date | null | undefined;
+
+// registration_*_date are `timestamptz` columns: on the server node-pg returns them as
+// Date objects, while the browser receives ISO strings. Normalize both to the same
+// ISO string so server and client agree on the WIB day boundary.
+function toDateString(value: DateLike): string | null {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return Number.isFinite(value.getTime()) ? value.toISOString() : null;
+  }
+  return String(value);
+}
+
 export function isBatchRegistrationOpenForPublic(batch: {
   status?: string | null;
-  registration_start_date?: string | null;
-  registration_end_date?: string | null;
+  registration_start_date?: DateLike;
+  registration_end_date?: DateLike;
 } | null | undefined): boolean {
   if (!batch) return false;
   if (batch.status === 'closed' || batch.status === 'completed') return false;
 
   const now = new Date();
-  const parseEndWib = (dateStr?: string | null) => {
+  const parseEndWib = (value: DateLike) => {
+    const dateStr = toDateString(value);
     if (!dateStr) return null;
     const match = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
     return match ? new Date(`${match[1]}T23:59:59+07:00`) : new Date(dateStr);
   };
-  const parseStartWib = (dateStr?: string | null) => {
+  const parseStartWib = (value: DateLike) => {
+    const dateStr = toDateString(value);
     if (!dateStr) return null;
     const match = dateStr.match(/^(\d{4}-\d{2}-\d{2})/);
     return match ? new Date(`${match[1]}T00:00:00+07:00`) : new Date(dateStr);
