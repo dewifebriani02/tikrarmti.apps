@@ -10,6 +10,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Mic, Upload, CheckCircle, AlertCircle, Loader2, Play, Pause, RefreshCw, Trash2 } from 'lucide-react';
 import { UserProfileCard } from '@/components/UserProfileCard';
 import { SafeAudioPlayer } from '@/components/SafeAudioPlayer';
+import { measurePeakDbfs, monitorStreamForSilence, SILENT_PEAK_DBFS } from '@/lib/audio-silence';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,6 +59,10 @@ function RekamSuaraContent() {
   const [inAppBrowser, setInAppBrowser] = useState<string | null>(null);
   const [isAndroid, setIsAndroid] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  // Microphone delivering no sound at all while recording (muted/blocked mic).
+  const [micSilentWhileRecording, setMicSilentWhileRecording] = useState(false);
+  // Result of checking the recording/file before upload: silent files are blocked.
+  const [loudnessCheck, setLoudnessCheck] = useState<'idle' | 'checking' | 'ok' | 'silent' | 'unknown'>('idle');
 
   useEffect(() => {
     const ua = navigator.userAgent || '';
@@ -112,6 +117,34 @@ function RekamSuaraContent() {
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const audioURLRef = useRef<string | null>(null);
+  const stopSilenceMonitorRef = useRef<(() => void) | null>(null);
+
+  const stopSilenceMonitor = () => {
+    if (stopSilenceMonitorRef.current) {
+      stopSilenceMonitorRef.current();
+      stopSilenceMonitorRef.current = null;
+    }
+  };
+
+  // Check every recording / selected file for sound before it can be sent. A recording can
+  // have the right length and still be pure silence when the mic was muted or held by
+  // another app; such a file must never reach the assessors.
+  useEffect(() => {
+    if (!audioBlob) {
+      setLoudnessCheck('idle');
+      return;
+    }
+    let cancelled = false;
+    setLoudnessCheck('checking');
+    measurePeakDbfs(audioBlob).then((peakDb) => {
+      if (cancelled) return;
+      if (peakDb === null) setLoudnessCheck('unknown');
+      else setLoudnessCheck(peakDb < SILENT_PEAK_DBFS ? 'silent' : 'ok');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [audioBlob]);
 
   const updateAudioURL = (nextUrl: string | null) => {
     if (audioURLRef.current && audioURLRef.current.startsWith('blob:')) {
@@ -142,6 +175,11 @@ function RekamSuaraContent() {
       if (recordingTimerRef.current) {
         clearInterval(recordingTimerRef.current);
         recordingTimerRef.current = null;
+      }
+
+      if (stopSilenceMonitorRef.current) {
+        stopSilenceMonitorRef.current();
+        stopSilenceMonitorRef.current = null;
       }
 
       if (audioURLRef.current && audioURLRef.current.startsWith('blob:')) {
@@ -314,6 +352,9 @@ function RekamSuaraContent() {
       }
 
       streamRef.current = stream;
+      setMicSilentWhileRecording(false);
+      stopSilenceMonitor();
+      stopSilenceMonitorRef.current = monitorStreamForSilence(stream, setMicSilentWhileRecording);
 
       // Determine supported mimeType safely (iOS Safari crashes if passed unsupported mimeType)
       const candidates = [
@@ -352,6 +393,7 @@ function RekamSuaraContent() {
       };
 
       mediaRecorder.onerror = () => {
+        stopSilenceMonitor();
         setIsRecording(false);
         setError('Terjadi gangguan saat merekam di browser ini. Silakan coba lagi atau gunakan opsi "Pilih File Rekaman".');
         if (streamRef.current) {
@@ -363,6 +405,7 @@ function RekamSuaraContent() {
       mediaRecorder.onstop = () => {
         const resolvedMime = supportedMimeType || mediaRecorder.mimeType || 'audio/webm';
         const blob = new Blob(chunksRef.current, { type: resolvedMime });
+        stopSilenceMonitor();
 
         if (streamRef.current) {
           streamRef.current.getTracks().forEach(track => track.stop());
@@ -404,6 +447,7 @@ function RekamSuaraContent() {
         setError(`Kendala akses mikrofon: ${err?.message || 'Tidak didukung'} (${errName}). Silakan gunakan opsi "Pilih File Rekaman" di bawah.`);
       }
 
+      stopSilenceMonitor();
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
         streamRef.current = null;
@@ -522,6 +566,11 @@ function RekamSuaraContent() {
 
     if (!regId) {
       setError('Data pendaftaran tidak ditemukan. Pastikan Ukhti sudah mengisi formulir pendaftaran.');
+      return;
+    }
+
+    if (loudnessCheck === 'silent') {
+      setError('Rekaman ini tidak ada suaranya. Klik "Ulangi" lalu rekam kembali setelah memastikan mikrofon aktif.');
       return;
     }
 
@@ -1008,6 +1057,19 @@ function RekamSuaraContent() {
                     <div className="text-4xl font-mono text-red-600 font-bold animate-pulse">{formatTime(recordingTime)}</div>
                     <p className="text-xs text-red-500 mt-2">Bacakan QS. Al-Fath ayat 29 dengan tartil</p>
                   </div>
+                  {micSilentWhileRecording && (
+                    <Alert variant="destructive" role="alert">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertDescription>
+                        <p className="font-semibold">Mikrofon tidak menangkap suara</p>
+                        <p className="text-xs mt-1">
+                          Sudah beberapa detik tidak ada suara yang masuk. Hentikan rekaman, lalu cek: mikrofon tidak
+                          di-mute, tidak sedang dipakai aplikasi lain (telepon/WhatsApp), dan izin mikrofon untuk
+                          browser aktif. Jika tetap hening, rekam dengan perekam suara bawaan HP lalu pilih file rekamannya.
+                        </p>
+                      </AlertDescription>
+                    </Alert>
+                  )}
                   <Button onClick={stopRecording} variant="destructive" className="w-full py-6 text-base font-semibold">
                     <Mic className="w-5 h-5 mr-2" /> Hentikan Rekaman
                   </Button>
@@ -1072,6 +1134,20 @@ function RekamSuaraContent() {
                     </AlertDescription>
                   </Alert>
 
+                  {loudnessCheck === 'silent' && (
+                    <Alert variant="destructive" role="alert">
+                      <AlertCircle className="h-5 w-5" />
+                      <AlertDescription>
+                        <p className="font-bold">Rekaman ini tidak ada suaranya</p>
+                        <p className="text-xs mt-1">
+                          Mikrofon tidak menangkap suara sama sekali, jadi rekaman ini tidak bisa dikirim. Klik
+                          <strong> Ulangi</strong>, pastikan mikrofon tidak di-mute dan tidak sedang dipakai aplikasi lain,
+                          lalu rekam kembali. Bisa juga rekam dengan perekam suara bawaan HP lalu pilih file rekamannya.
+                        </p>
+                      </AlertDescription>
+                    </Alert>
+                  )}
+
                   <div className="text-xs text-gray-500 text-center font-medium">
                     Ukuran file: {(audioBlob.size / (1024 * 1024)).toFixed(2)} MB
                     {audioBlob instanceof File && audioBlob.name && ` (${audioBlob.name})`}
@@ -1101,11 +1177,13 @@ function RekamSuaraContent() {
                     </Button>
                     <Button
                       onClick={uploadAudio}
-                      disabled={isUploading}
+                      disabled={isUploading || loudnessCheck === 'checking' || loudnessCheck === 'silent'}
                       className="flex-1 bg-green-700 hover:bg-green-800 text-white font-semibold"
                     >
                       {isUploading ? (
                         <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Mengunggah...</>
+                      ) : loudnessCheck === 'checking' ? (
+                        <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Memeriksa suara...</>
                       ) : (
                         <><Upload className="w-4 h-4 mr-2" />Kirim Rekaman</>
                       )}
