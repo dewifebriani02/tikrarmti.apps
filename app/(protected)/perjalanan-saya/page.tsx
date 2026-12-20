@@ -569,7 +569,10 @@ export default function PerjalananSaya() {
             // Allow recording / re-recording until selection ends as long as not yet graded (or explicitly requested for revision)
             isTestAction: hasFormPendaftaran && (registrationStatus.needsRevision || (!isOralGraded && (!hasOral || canSubmitOrUpdateOral))),
             isTestDisabled: !isRegistrationStarted || (!registrationStatus.needsRevision && !canSubmitOrUpdateOral),
-            testUrl: `/seleksi/rekam-suara?batchId=${batchId}${registrationStatus?.registrationId ? `&registrationId=${registrationStatus.registrationId}` : ''}`
+            testUrl: `/seleksi/rekam-suara?batchId=${batchId}${registrationStatus?.registrationId ? `&registrationId=${registrationStatus.registrationId}` : ''}`,
+            testLabel: registrationStatus.needsRevision ? 'Rekam Ulang' : (hasOral ? 'Lihat / Ulangi' : 'Mulai'),
+            isTestSecondary: hasOral && !registrationStatus.needsRevision,
+            isTestRevision: !!registrationStatus.needsRevision,
           },
         ]
       },
@@ -1206,14 +1209,30 @@ export default function PerjalananSaya() {
                           disabled={(sub as any).isTestDisabled}
                           onClick={() => router.push((sub as any).testUrl)}
                           className={cn(
-                            "px-2.5 py-1 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1 shadow-sm",
-                            (sub as any).isTestDisabled 
-                              ? "bg-gray-300 cursor-not-allowed text-gray-500" 
-                              : "bg-green-700 hover:bg-green-800"
+                            "transition-all flex items-center gap-1",
+                            (sub as any).isTestSecondary
+                              ? cn(
+                                  "px-2 py-1 rounded-md text-[10px] font-bold border",
+                                  (sub as any).isTestDisabled
+                                    ? "text-gray-400 bg-gray-50 border-gray-200 cursor-not-allowed opacity-50"
+                                    : "text-green-700 bg-green-50 border-green-200 hover:bg-green-100"
+                                )
+                              : cn(
+                                  "px-2.5 py-1 text-white rounded-lg text-[10px] font-black uppercase tracking-wider shadow-sm",
+                                  (sub as any).isTestDisabled 
+                                    ? "bg-gray-300 cursor-not-allowed text-gray-500" 
+                                    : (sub as any).isTestRevision
+                                      ? "bg-amber-600 hover:bg-amber-700"
+                                      : "bg-green-700 hover:bg-green-800"
+                                )
                           )}
                         >
-                          <Play className="w-3 h-3 fill-current" />
-                          Mulai
+                          {(sub as any).isTestSecondary || (sub as any).isTestRevision ? (
+                            <RotateCcw className="w-3 h-3" />
+                          ) : (
+                            <Play className="w-3 h-3 fill-current" />
+                          )}
+                          <span>{(sub as any).testLabel || 'Mulai'}</span>
                         </button>
                       )}
                       {(sub as any).isPortalAction && (

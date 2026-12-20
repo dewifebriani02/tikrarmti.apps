@@ -101,7 +101,14 @@ export function BatchTable({ batches, isLoading, pagination, onPageChange, onEdi
                     </span>
                   </td>
                   <td className="px-6 py-4">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold border border-blue-100">
+                    <span
+                      title={[
+                        `${batch.registered_count ?? 0} Thalibah`,
+                        batch.muallimah_count ? `${batch.muallimah_count} Muallimah` : null,
+                        batch.musyrifah_count ? `${batch.musyrifah_count} Musyrifah` : null,
+                      ].filter(Boolean).join(' · ')}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold border border-blue-100"
+                    >
                       <UsersIcon className="h-3 w-3" />
                       {batch.registered_count ?? 0}
                       {batch.total_quota ? <span className="opacity-60">/ {batch.total_quota}</span> : null}

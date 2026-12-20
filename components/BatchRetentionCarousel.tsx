@@ -279,7 +279,13 @@ export function BatchRetentionCarousel({
                             />
                           </div>
                           <div className="flex justify-between text-[10px] text-amber-800">
-                            <span>{isBatchOngoing ? 'Sedang Masa Ujian Akhir' : 'Kelulusan Kurikulum'}</span>
+                            <span>
+                              {isBatchOngoing
+                                ? 'Sedang Masa Belajar'
+                                : item.batchNumber >= 3
+                                ? 'Tuntas Jurnal 13 Pekan'
+                                : 'Kelulusan Kurikulum'}
+                            </span>
                             <span className="font-mono font-bold">
                               {isBatchOngoing ? 'Berlangsung' : `${item.persenLulusProgram}%`}
                             </span>
@@ -289,7 +295,9 @@ export function BatchRetentionCarousel({
                         {/* Footer Note */}
                         <p className="text-[10px] text-gray-400 italic pt-0.5 text-center">
                           {isBatchOngoing
-                            ? '*Angkatan sedang aktif berjalan masa ujian akhir semester'
+                            ? '*Angkatan sedang aktif menjalani kurikulum 13 pekan'
+                            : item.batchNumber >= 3
+                            ? '*Kelulusan berdasarkan ketuntasan jurnal kurikulum 13 pekan'
                             : '*Data kelulusan kurikulum & evaluasi resmi'}
                         </p>
                       </div>

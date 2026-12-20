@@ -15,6 +15,9 @@ export interface Batch {
   is_free?: boolean | null;
   price?: number | null;
   registered_count?: number | null;
+  tikrar_count?: number;
+  muallimah_count?: number;
+  musyrifah_count?: number;
   program_count?: number;
 
   selection_start_date?: string | null;

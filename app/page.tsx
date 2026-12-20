@@ -120,24 +120,105 @@ export default async function Home() {
     }
 
     // Query Retensi & Kelulusan per Batch (4 Tahap Corong)
+    // Batch 3+: Lulus Program dihitung dari ketuntasan jurnal kurikulum 13 pekan
+    // (40 blok Ziyadah Pekan 1-10 + 7 blok Pekan Muraja'ah M1-M7 = 47 blok kurikulum).
     const batchRes = await db.query(`
-      SELECT 
-        b.id as batch_id,
-        b.name as batch_name,
-        b.status as batch_status,
-        COUNT(DISTINCT p.id) as total_daftar,
-        COUNT(DISTINCT CASE WHEN p.selection_status IN ('selected', 'passed') OR p.status = 'approved' THEN p.id END) as lulus_seleksi,
-        COUNT(DISTINCT CASE 
-          WHEN dus.id IS NOT NULL AND (dus.status = 'approved' OR dus.akad_status = 'approved' OR p.re_enrollment_completed = 'true') THEN p.id
-          WHEN b.name ILIKE '%Batch 1%' AND p.status = 'approved' THEN p.id
-          WHEN b.name ILIKE '%Batch 2%' AND (p.status = 'approved' AND (dus.status = 'approved' OR p.re_enrollment_completed = 'true')) THEN p.id
-        END) as lulus_daftar_ulang,
-        COUNT(DISTINCT CASE WHEN p.exam_status = 'completed' OR (b.name ILIKE '%Batch 1%' AND p.status = 'approved') THEN p.id END) as lulus_program
-      FROM batches b
-      LEFT JOIN pendaftaran_tikrar_tahfidz p ON p.batch_id = b.id
-      LEFT JOIN daftar_ulang_submissions dus ON dus.batch_id = b.id AND dus.user_id = p.user_id
-      GROUP BY b.id, b.name, b.status, b.created_at
-      ORDER BY b.created_at ASC;
+      WITH batch_registrations AS (
+        SELECT
+          b.id AS batch_id,
+          b.name AS batch_name,
+          b.status AS batch_status,
+          b.created_at AS batch_created_at,
+          b.start_date,
+          b.opening_class_date,
+          b.review_week_end_date,
+          b.final_exam_end_date,
+          b.end_date,
+          p.id AS reg_id,
+          p.user_id,
+          p.status AS reg_status,
+          p.selection_status,
+          p.exam_status,
+          CASE
+            WHEN p.id IS NULL THEN false
+            WHEN dus.id IS NOT NULL AND (dus.status = 'approved' OR dus.akad_status = 'approved' OR p.re_enrollment_completed = 'true') THEN true
+            WHEN b.name ILIKE '%Batch 1%' AND p.status = 'approved' THEN true
+            WHEN b.name ILIKE '%Batch 2%' AND (p.status = 'approved' AND (dus.status = 'approved' OR p.re_enrollment_completed = 'true')) THEN true
+            ELSE false
+          END AS is_daftar_ulang_lulus
+        FROM batches b
+        LEFT JOIN pendaftaran_tikrar_tahfidz p ON p.batch_id = b.id
+        LEFT JOIN daftar_ulang_submissions dus ON dus.batch_id = b.id AND dus.user_id = p.user_id
+      ),
+      jurnal_completion_13w AS (
+        SELECT
+          br.reg_id,
+          COUNT(DISTINCT tok.ziyadah_slot) FILTER (WHERE tok.ziyadah_slot IS NOT NULL) AS ziyadah_slots,
+          COUNT(DISTINCT tok.murajaah_slot) FILTER (WHERE tok.murajaah_slot IS NOT NULL) AS murajaah_slots
+        FROM batch_registrations br
+        JOIN jurnal_records jr
+          ON jr.user_id = br.user_id
+          AND (
+            br.start_date IS NULL
+            OR jr.tanggal_setor >= COALESCE(br.opening_class_date::date, br.start_date) - INTERVAL '7 days'
+          )
+          AND (
+            br.end_date IS NULL
+            OR jr.tanggal_setor <= GREATEST(
+              br.end_date,
+              COALESCE(br.review_week_end_date::date, br.end_date),
+              COALESCE(br.final_exam_end_date::date, br.end_date)
+            ) + INTERVAL '30 days'
+          )
+        CROSS JOIN LATERAL (
+          SELECT
+            CASE
+              WHEN raw_tok[1] ~ '^H?[0-9]+[A-D]$' THEN
+                (((regexp_replace(raw_tok[1], '[^0-9]', '', 'g')::int - 1) % 10) + 1)::text
+                || right(raw_tok[1], 1)
+              ELSE NULL
+            END AS ziyadah_slot,
+            CASE
+              WHEN raw_tok[1] ~ '^M[1-7]$' THEN raw_tok[1]
+              ELSE NULL
+            END AS murajaah_slot
+          FROM regexp_matches(
+            UPPER(COALESCE(jr.blok, '')),
+            '(H?(?:1[0-9]|20|[1-9])[A-D]|M[1-7])',
+            'g'
+          ) AS raw_tok
+        ) tok
+        WHERE br.reg_id IS NOT NULL
+          AND br.is_daftar_ulang_lulus = true
+          AND br.batch_name NOT ILIKE '%Batch 1%'
+          AND br.batch_name NOT ILIKE '%Batch 2%'
+        GROUP BY br.reg_id
+      )
+      SELECT
+        br.batch_id,
+        br.batch_name,
+        br.batch_status,
+        COUNT(DISTINCT br.reg_id) AS total_daftar,
+        COUNT(DISTINCT CASE
+          WHEN br.selection_status IN ('selected', 'passed') OR br.reg_status = 'approved' THEN br.reg_id
+        END) AS lulus_seleksi,
+        COUNT(DISTINCT CASE
+          WHEN br.is_daftar_ulang_lulus THEN br.reg_id
+        END) AS lulus_daftar_ulang,
+        COUNT(DISTINCT CASE
+          WHEN br.batch_name ILIKE '%Batch 1%' AND br.reg_status = 'approved' THEN br.reg_id
+          WHEN br.batch_name ILIKE '%Batch 2%' AND br.exam_status = 'completed' THEN br.reg_id
+          WHEN br.batch_name NOT ILIKE '%Batch 1%'
+            AND br.batch_name NOT ILIKE '%Batch 2%'
+            AND br.is_daftar_ulang_lulus
+            AND COALESCE(jc.ziyadah_slots, 0) >= 40
+            AND COALESCE(jc.murajaah_slots, 0) >= 7
+          THEN br.reg_id
+        END) AS lulus_program
+      FROM batch_registrations br
+      LEFT JOIN jurnal_completion_13w jc ON jc.reg_id = br.reg_id
+      GROUP BY br.batch_id, br.batch_name, br.batch_status, br.batch_created_at
+      ORDER BY br.batch_created_at ASC;
     `);
     if (batchRes.rows) {
       batchesData = mapBatchRows(batchRes.rows);

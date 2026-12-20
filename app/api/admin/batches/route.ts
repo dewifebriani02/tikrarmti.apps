@@ -101,32 +101,36 @@ export async function GET(request: Request) {
     const batchIds = batches?.map(b => b.id) || [];
     const enrichedCounts = batchIds.length > 0 ? await Promise.all(
       batchIds.map(async (batchId) => {
-        // Get program count
-        const { count: programCount } = await supabaseAdmin
-          .from('programs')
-          .select('*', { count: 'estimated', head: true })
-          .eq('batch_id', batchId);
-
-        // Get registration counts
-        const { count: tikrarCount } = await supabaseAdmin
-          .from('pendaftaran_tikrar_tahfidz')
-          .select('*', { count: 'estimated', head: true })
-          .eq('batch_id', batchId);
-
-        const { count: muallimahCount } = await supabaseAdmin
-          .from('muallimah_registrations')
-          .select('*', { count: 'estimated', head: true })
-          .eq('batch_id', batchId);
-
-        const { count: musyrifahCount } = await supabaseAdmin
-          .from('musyrifah_registrations')
-          .select('*', { count: 'estimated', head: true })
-          .eq('batch_id', batchId);
+        const [
+          { count: programCount },
+          { count: tikrarCount },
+          { count: muallimahCount },
+          { count: musyrifahCount },
+        ] = await Promise.all([
+          supabaseAdmin
+            .from('programs')
+            .select('*', { count: 'exact', head: true })
+            .eq('batch_id', batchId),
+          supabaseAdmin
+            .from('pendaftaran_tikrar_tahfidz')
+            .select('*', { count: 'exact', head: true })
+            .eq('batch_id', batchId),
+          supabaseAdmin
+            .from('muallimah_registrations')
+            .select('*', { count: 'exact', head: true })
+            .eq('batch_id', batchId),
+          supabaseAdmin
+            .from('musyrifah_registrations')
+            .select('*', { count: 'exact', head: true })
+            .eq('batch_id', batchId),
+        ]);
 
         return { 
           batchId, 
           programCount: programCount || 0,
-          registeredCount: (tikrarCount || 0) + (muallimahCount || 0) + (musyrifahCount || 0)
+          tikrarCount: tikrarCount || 0,
+          muallimahCount: muallimahCount || 0,
+          musyrifahCount: musyrifahCount || 0,
         };
       })
     ) : [];
@@ -142,8 +146,11 @@ export async function GET(request: Request) {
         ...batch,
         holiday_dates: parseHolidayDates(batch.holiday_dates),
         status: calculateBatchStatus(batch),
-        program_count: counts?.programCount || 0,
-        registered_count: counts?.registeredCount || batch.registered_count || 0,
+        program_count: counts?.programCount ?? 0,
+        registered_count: counts?.tikrarCount ?? batch.registered_count ?? 0,
+        tikrar_count: counts?.tikrarCount ?? 0,
+        muallimah_count: counts?.muallimahCount ?? 0,
+        musyrifah_count: counts?.musyrifahCount ?? 0,
       };
     }) || [];
 

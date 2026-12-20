@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSWRConfig } from 'swr';
 import { useAuth } from '@/hooks/useAuth';
+import { useScreenWakeLock } from '@/hooks/useScreenWakeLock';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -25,6 +26,7 @@ function RekamSuaraContent() {
 
   const [isClient, setIsClient] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const { acquireWakeLock, releaseWakeLock } = useScreenWakeLock(isRecording);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioURL, setAudioURL] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -395,6 +397,7 @@ function RekamSuaraContent() {
       mediaRecorder.onerror = () => {
         stopSilenceMonitor();
         setIsRecording(false);
+        void releaseWakeLock();
         setError('Terjadi gangguan saat merekam di browser ini. Silakan coba lagi atau gunakan opsi "Pilih File Rekaman".');
         if (streamRef.current) {
           streamRef.current.getTracks().forEach(track => track.stop());
@@ -406,6 +409,7 @@ function RekamSuaraContent() {
         const resolvedMime = supportedMimeType || mediaRecorder.mimeType || 'audio/webm';
         const blob = new Blob(chunksRef.current, { type: resolvedMime });
         stopSilenceMonitor();
+        void releaseWakeLock();
 
         if (streamRef.current) {
           streamRef.current.getTracks().forEach(track => track.stop());
@@ -427,8 +431,10 @@ function RekamSuaraContent() {
       // only flushes on stop and that final flush fails (seen on some Android WebViews)
       mediaRecorder.start(1000);
       setIsRecording(true);
+      void acquireWakeLock();
 
     } catch (err: any) {
+      void releaseWakeLock();
       console.error('Error starting recording:', err);
       const errName = err?.name || 'Error';
 
@@ -459,6 +465,7 @@ function RekamSuaraContent() {
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop();
       setIsRecording(false);
+      void releaseWakeLock();
     }
   };
 
@@ -1055,7 +1062,10 @@ function RekamSuaraContent() {
                       <span className="font-bold text-red-700 tracking-wider">SEDANG MEREKAM</span>
                     </div>
                     <div className="text-4xl font-mono text-red-600 font-bold animate-pulse">{formatTime(recordingTime)}</div>
-                    <p className="text-xs text-red-500 mt-2">Bacakan QS. Al-Fath ayat 29 dengan tartil</p>
+                    <p className="text-xs text-red-600 font-medium mt-2">Bacakan QS. Al-Fath ayat 29 dengan tartil</p>
+                    <p className="text-[11px] text-red-700/80 mt-1.5">
+                      Layar dijaga tetap menyala otomatis — jangan kunci layar atau berpindah aplikasi selama merekam agar suara tidak terputus.
+                    </p>
                   </div>
                   {micSilentWhileRecording && (
                     <Alert variant="destructive" role="alert">

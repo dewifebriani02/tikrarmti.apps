@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Mic, Square, Play, Trash2, Loader2 } from 'lucide-react';
+import { Mic, Square, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SafeAudioPlayer } from '@/components/SafeAudioPlayer';
+import { useScreenWakeLock } from '@/hooks/useScreenWakeLock';
 
 interface AdminVoiceRecorderProps {
   onAudioReady: (audioBlob: Blob | null) => void;
@@ -14,18 +15,40 @@ export function AdminVoiceRecorder({ onAudioReady, existingAudioUrl }: AdminVoic
   const [isRecording, setIsRecording] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(existingAudioUrl || null);
   const [recordingDuration, setRecordingDuration] = useState(0);
-  
+  const { acquireWakeLock, releaseWakeLock } = useScreenWakeLock(isRecording);
+
   useEffect(() => {
     setAudioUrl(existingAudioUrl || null);
   }, [existingAudioUrl]);
-  
+
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+      }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+      }
+    };
+  }, []);
 
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
       const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
       const mediaRecorder = new MediaRecorder(stream, { mimeType });
       mediaRecorderRef.current = mediaRecorder;
@@ -38,24 +61,30 @@ export function AdminVoiceRecorder({ onAudioReady, existingAudioUrl }: AdminVoic
       };
 
       mediaRecorder.onstop = () => {
+        void releaseWakeLock();
         const audioBlob = new Blob(chunksRef.current, { type: mimeType });
         const url = URL.createObjectURL(audioBlob);
         setAudioUrl(url);
         onAudioReady(audioBlob);
-        
+
         // Clean up tracks
         stream.getTracks().forEach(track => track.stop());
+        if (streamRef.current === stream) {
+          streamRef.current = null;
+        }
       };
 
       mediaRecorder.start();
       setIsRecording(true);
+      void acquireWakeLock();
       setRecordingDuration(0);
-      
+
       timerRef.current = setInterval(() => {
         setRecordingDuration(prev => prev + 1);
       }, 1000);
-      
+
     } catch (err) {
+      void releaseWakeLock();
       console.error('Error accessing microphone:', err);
       alert('Tidak dapat mengakses mikrofon. Pastikan Ukhti telah memberikan izin.');
     }
@@ -65,6 +94,7 @@ export function AdminVoiceRecorder({ onAudioReady, existingAudioUrl }: AdminVoic
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop();
       setIsRecording(false);
+      void releaseWakeLock();
       if (timerRef.current) {
         clearInterval(timerRef.current);
       }
@@ -95,7 +125,7 @@ export function AdminVoiceRecorder({ onAudioReady, existingAudioUrl }: AdminVoic
             <p className="text-xs text-gray-500">Berikan catatan atau contoh bacaan lewat suara</p>
           </div>
         </div>
-        
+
         {isRecording ? (
           <div className="flex items-center space-x-3">
             <div className="flex items-center space-x-2 text-red-500 font-medium">
