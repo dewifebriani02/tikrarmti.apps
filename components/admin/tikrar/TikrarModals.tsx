@@ -203,6 +203,7 @@ export function TikrarReviewModal({ isOpen, onClose, reviewData, onRefresh, user
                     key={reviewData.id}
                     registrationId={reviewData.id}
                     oralSubmissionUrl={reviewData.oral_submission_url}
+                    oralFileMissing={Boolean(reviewData.oral_file_missing)}
                     currentAssessment={reviewData}
                     allowNoSubmission={true}
                     onResetComplete={() => {
