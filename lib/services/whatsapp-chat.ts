@@ -47,13 +47,14 @@ export interface UserMatch {
 }
 
 /**
- * Normalizes any phone string and generates both 62... and 08... variations for matching
+ * Normalizes any Indonesian or international phone string into E.164 digits without '+'
+ * (`canonical`), local format (`08...` for Indonesian `62...` numbers, or `canonical`
+ * as-is for non-Indonesian country codes such as UK `44...`), and `+<canonical>` (`withPlus`).
  */
 export function getPhoneVariants(rawPhone: string): { canonical: string; local: string; withPlus: string } {
-  const normalized = normalizePhoneNumber(rawPhone);
-  if (!normalized) return { canonical: '', local: '', withPlus: '' };
+  const canonical = normalizePhoneNumber(rawPhone);
+  if (!canonical) return { canonical: '', local: '', withPlus: '' };
 
-  const canonical = normalized.startsWith('62') ? normalized : `62${normalized.replace(/^0+/, '')}`;
   const local = canonical.startsWith('62') ? `0${canonical.slice(2)}` : canonical;
   const withPlus = `+${canonical}`;
 
@@ -67,6 +68,8 @@ export async function findUserByPhone(phone: string): Promise<UserMatch | null> 
   const { canonical, local } = getPhoneVariants(phone);
   if (!canonical) return null;
 
+  const idd = `00${canonical}`;
+
   try {
     // 1. Check in users table
     const userRow = await queryOne<UserMatch>(
@@ -79,10 +82,10 @@ export async function findUserByPhone(phone: string): Promise<UserMatch | null> 
          b.name AS batch_name
        FROM users u
        LEFT JOIN batches b ON b.id = u.current_tikrar_batch_id
-       WHERE regexp_replace(u.whatsapp, '[^0-9]', '', 'g') IN ($1, $2)
+       WHERE regexp_replace(u.whatsapp, '[^0-9]', '', 'g') IN ($1, $2, $3)
        ORDER BY u.created_at DESC
        LIMIT 1`,
-      [canonical, local]
+      [canonical, local, idd]
     );
 
     if (userRow) return userRow;
@@ -96,10 +99,10 @@ export async function findUserByPhone(phone: string): Promise<UserMatch | null> 
          b.name AS batch_name
        FROM pendaftaran_tikrar_tahfidz p
        LEFT JOIN batches b ON b.id = p.batch_id
-       WHERE regexp_replace(p.wa_phone, '[^0-9]', '', 'g') IN ($1, $2)
+       WHERE regexp_replace(p.wa_phone, '[^0-9]', '', 'g') IN ($1, $2, $3)
        ORDER BY p.created_at DESC
        LIMIT 1`,
-      [canonical, local]
+      [canonical, local, idd]
     );
 
     if (pendaftaranRow) {
@@ -164,7 +167,9 @@ export async function processIncomingWebhook(payload: any): Promise<WebhookProce
       return { handled: false, reason: 'Group messages skipped' };
     }
 
-    rawPhone = d.chat_id ? d.chat_id.split('@')[0] : (d.phone_no || d.phone || '');
+    // WhatsApp JIDs (<digits>@s.whatsapp.net) always carry E.164 country code
+    const jidUser = typeof d.chat_id === 'string' ? d.chat_id.split('@')[0].trim() : '';
+    rawPhone = jidUser ? `+${jidUser.replace(/^\+/, '')}` : (d.phone_no || d.phone || '');
     const hasMedia = Boolean(d.has_media);
     const mediaMime = d.media_mime || '';
     const mediaName = d.media_name || '';
@@ -192,7 +197,10 @@ export async function processIncomingWebhook(payload: any): Promise<WebhookProce
     }
   } else if (isWaba) {
     const d = payload.data || {};
-    rawPhone = d.phone || '';
+    const wabaPhone = typeof d.phone === 'string' ? d.phone.trim() : '';
+    rawPhone = wabaPhone && !wabaPhone.startsWith('0')
+      ? `+${wabaPhone.replace(/^\+/, '')}`
+      : wabaPhone;
     const hasMedia = Boolean(d.has_media);
     const caption = (d.message_text || '').trim();
     if (hasMedia) {
@@ -212,7 +220,7 @@ export async function processIncomingWebhook(payload: any): Promise<WebhookProce
     isFromMe = Boolean(payload.is_from_me || payload.data?.is_from_me);
   }
 
-  const { canonical } = getPhoneVariants(rawPhone);
+  const { canonical, withPlus } = getPhoneVariants(rawPhone);
   if (!canonical) {
     return { handled: false, reason: 'Missing or invalid phone number in payload' };
   }
@@ -223,12 +231,12 @@ export async function processIncomingWebhook(payload: any): Promise<WebhookProce
 
   const direction: 'inbound' | 'outbound' = isFromMe ? 'outbound' : 'inbound';
 
-  // Find user match in MTI database
-  const userMatch = await findUserByPhone(canonical);
+  // Find user match in MTI database (pass withPlus so E.164 country codes like +81/+44 stay unambiguous)
+  const userMatch = await findUserByPhone(withPlus);
 
   const displayName = userMatch?.nama_kunyah 
     ? `${userMatch.full_name} (${userMatch.nama_kunyah})`
-    : userMatch?.full_name || senderPushName || `+${canonical}`;
+    : userMatch?.full_name || senderPushName || withPlus;
 
   const studentIdNumber = userMatch?.student_id_number || null;
   const batchName = userMatch?.batch_name || null;
@@ -461,15 +469,18 @@ export async function sendReplyMessage(params: {
     return { success: false, error: 'Pesan balasan atau media tidak boleh kosong' };
   }
 
-  // 1. Send via WatZap Gateway
+  // 1. Send via WatZap Gateway (conv.phone_number is stored in canonical E.164 digits)
+  const recipientE164 = conv.phone_number.trim().startsWith('0')
+    ? conv.phone_number.trim()
+    : `+${conv.phone_number.trim().replace(/^\+/, '')}`;
   let sendRes;
   let savedMessageText = text;
 
   if (mediaUrl) {
-    sendRes = await whatsappService.sendImageUrl(conv.phone_number, mediaUrl, text || undefined, { sourceTag: 'live_chat', recipientName: conv.display_name });
+    sendRes = await whatsappService.sendImageUrl(recipientE164, mediaUrl, text || undefined, { sourceTag: 'live_chat', recipientName: conv.display_name });
     savedMessageText = text ? `📷 [Foto]: ${text}` : `📷 [Foto]`;
   } else {
-    sendRes = await whatsappService.sendTextMessage(conv.phone_number, text, { sourceTag: 'live_chat', recipientName: conv.display_name });
+    sendRes = await whatsappService.sendTextMessage(recipientE164, text, { sourceTag: 'live_chat', recipientName: conv.display_name });
   }
   if (!sendRes.success) {
     return {
@@ -551,13 +562,13 @@ export async function recordOutboundMessage(params: {
   watzapMessageId?: string;
   mediaUrl?: string;
 }): Promise<WhatsAppMessage | null> {
-  const { canonical } = getPhoneVariants(params.phoneNumber);
+  const { canonical, withPlus } = getPhoneVariants(params.phoneNumber);
   if (!canonical) return null;
 
-  const userMatch = await findUserByPhone(canonical);
+  const userMatch = await findUserByPhone(withPlus);
   const displayName = userMatch?.nama_kunyah 
     ? `${userMatch.full_name} (${userMatch.nama_kunyah})`
-    : userMatch?.full_name || `+${canonical}`;
+    : userMatch?.full_name || withPlus;
 
   const studentIdNumber = userMatch?.student_id_number || null;
   const batchName = userMatch?.batch_name || null;
@@ -887,9 +898,13 @@ export async function handleMurojaahOptOut(params: {
   matchedUsers: number;
   confirmationSent: boolean;
 }> {
-  const { canonical, local } = getPhoneVariants(params.phoneNumber);
+  const e164Input = params.phoneNumber.trim().startsWith('0')
+    ? params.phoneNumber.trim()
+    : `+${params.phoneNumber.trim().replace(/^\+/, '')}`;
+  const { canonical, local, withPlus } = getPhoneVariants(e164Input);
   const bare = canonical.startsWith('62') ? canonical.slice(2) : canonical;
-  const phoneVariants = Array.from(new Set([canonical, local, bare].filter(Boolean)));
+  const idd = canonical ? `00${canonical}` : '';
+  const phoneVariants = Array.from(new Set([canonical, local, bare, idd].filter(Boolean)));
 
   let userIds: string[] = [];
   if (phoneVariants.length > 0) {
@@ -957,11 +972,11 @@ export async function handleMurojaahOptOut(params: {
   let confirmationSent = false;
   try {
     const sendRes = shouldSendConfirmation
-      ? await whatsappService.sendTextMessage(params.phoneNumber, confirmationText, { sourceTag: 'opt_out_reply' })
+      ? await whatsappService.sendTextMessage(withPlus || e164Input, confirmationText, { sourceTag: 'opt_out_reply' })
       : { success: false, messageId: undefined as string | undefined };
     confirmationSent = Boolean(sendRes.success);
     if (!shouldSendConfirmation) {
-      console.log(`[WhatsAppOptOut] Outbound confirmation WA skipped (disabled by admin setting) for +${params.phoneNumber}`);
+      console.log(`[WhatsAppOptOut] Outbound confirmation WA skipped (disabled by admin setting) for +${canonical || params.phoneNumber}`);
     }
 
     await transaction(async (client) => {
@@ -1011,7 +1026,7 @@ export async function handleMurojaahOptOut(params: {
   }
 
   console.log(
-    `[WhatsAppOptOut] Processed STOP for +${params.phoneNumber}: matchedUsers=${userIds.length}, disabledCount=${disabledCount}, confirmationSent=${confirmationSent}`
+    `[WhatsAppOptOut] Processed STOP for +${canonical || params.phoneNumber}: matchedUsers=${userIds.length}, disabledCount=${disabledCount}, confirmationSent=${confirmationSent}`
   );
 
   return {

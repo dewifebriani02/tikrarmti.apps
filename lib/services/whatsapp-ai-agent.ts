@@ -154,10 +154,17 @@ async function loadKnowledgeContext(): Promise<string> {
   }
 }
 
+function toE164LookupInput(phone: string): string {
+  const trimmed = String(phone || '').trim();
+  if (!trimmed) return '';
+  return trimmed.startsWith('0') ? trimmed : `+${trimmed.replace(/^\+/, '')}`;
+}
+
 async function findAccountsByPhone(phoneNumber: string): Promise<MatchedUserRow[]> {
-  const { canonical, local } = getPhoneVariants(phoneNumber);
+  const { canonical, local } = getPhoneVariants(toE164LookupInput(phoneNumber));
   if (!canonical) return [];
 
+  const idd = `00${canonical}`;
   const res = await query<MatchedUserRow>(
     `SELECT
        u.id,
@@ -176,10 +183,10 @@ async function findAccountsByPhone(phoneNumber: string): Promise<MatchedUserRow[
        b.name AS batch_name
      FROM users u
      LEFT JOIN batches b ON b.id = u.current_tikrar_batch_id
-     WHERE regexp_replace(COALESCE(u.whatsapp, ''), '[^0-9]', '', 'g') IN ($1, $2)
+     WHERE regexp_replace(COALESCE(u.whatsapp, ''), '[^0-9]', '', 'g') IN ($1, $2, $3)
      ORDER BY u.created_at DESC
      LIMIT 5`,
-    [canonical, local]
+    [canonical, local, idd]
   );
 
   return res.rows;
@@ -194,14 +201,15 @@ async function executeDiagnoseLoginIssue(
 
   if (accounts.length === 0) {
     // Fallback: check pendaftaran_tikrar_tahfidz in case WA exists only in form
-    const { canonical, local } = getPhoneVariants(senderPhone);
+    const { canonical, local } = getPhoneVariants(toE164LookupInput(senderPhone));
+    const idd = `00${canonical}`;
     const regRow = await queryOne<{ full_name: string; status: string; user_id: string | null }>(
       `SELECT full_name, status, user_id
        FROM pendaftaran_tikrar_tahfidz
-       WHERE regexp_replace(COALESCE(wa_phone, ''), '[^0-9]', '', 'g') IN ($1, $2)
+       WHERE regexp_replace(COALESCE(wa_phone, ''), '[^0-9]', '', 'g') IN ($1, $2, $3)
        ORDER BY created_at DESC
        LIMIT 1`,
-      [canonical, local]
+      [canonical, local, idd]
     );
 
     let reportedEmailExists = false;
@@ -757,7 +765,7 @@ Berikan balasan WhatsApp yang tepat, ramah, dan membantu.`;
     }
 
     // Re-check if bot is still enabled (unless escalated during this turn which already paused after generating reply)
-    const sendRes = await whatsappService.sendTextMessage(params.phoneNumber, replyText, { sourceTag: 'ai_bot' });
+    const sendRes = await whatsappService.sendTextMessage(toE164LookupInput(params.phoneNumber), replyText, { sourceTag: 'ai_bot' });
     if (!sendRes.success) {
       console.error('[WhatsAppAI] Failed to send WatZap reply:', sendRes.error);
       return { replied: false, reason: sendRes.error };

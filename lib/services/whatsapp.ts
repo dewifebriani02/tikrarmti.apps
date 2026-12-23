@@ -111,22 +111,57 @@ const COMMON_HEADERS = {
   'Connection': 'close',
 };
 
+const INDONESIAN_BARE_MOBILE_RE =
+  /^8(1[1-9]|2[1-3]|3[1-38]|5[1-35-9]|7[7-9]|8[1-9]|9[5-9])\d{6,9}$/;
+
 /**
- * Normalizes Indonesian and international phone numbers into E.164-like digits without plus
- * e.g.:
- *  '08123456789'   -> '628123456789'
- *  '+62 812-3456'  -> '628123456789'
- *  '0813-8884-240'-> '628138884240'
+ * Normalizes Indonesian and international phone numbers into E.164 digits without '+'.
+ * Examples:
+ *  '08123456789'     -> '628123456789'
+ *  '8138884240'      -> '628138884240'
+ *  '+62 813-8884-240'-> '628138884240'
+ *  '+6208138884240'  -> '628138884240'
+ *  '+44 7444 502177' -> '447444502177'
+ *  '00447444502177'  -> '447444502177'
+ *  '+81 90-1234-5678'-> '819012345678'
  */
 export function normalizePhoneNumber(rawPhone: string): string {
   if (!rawPhone) return '';
-  let cleaned = rawPhone.replace(/[^0-9]/g, '');
+  const trimmed = String(rawPhone).trim();
+  const hasExplicitPlus = trimmed.startsWith('+');
+  let cleaned = trimmed.replace(/[^0-9]/g, '');
+  if (!cleaned) return '';
 
-  // Indonesian local leading '0' (e.g. 0812 -> 62812)
+  // International IDD prefix '00' (e.g. 00447444502177 -> 447444502177, 0062813... -> 62813...)
+  if (!hasExplicitPlus && cleaned.startsWith('00') && cleaned.length > 4) {
+    cleaned = cleaned.slice(2);
+    if (cleaned.startsWith('620') && cleaned.length >= 11) {
+      cleaned = '62' + cleaned.slice(3);
+    }
+    return cleaned;
+  }
+
+  // Fix common Indonesian double-prefix '+62 08...' / '6208...' -> '628...'
+  if (cleaned.startsWith('620') && cleaned.length >= 11) {
+    return '62' + cleaned.slice(3);
+  }
+
+  // Explicit '+' marks an international country code (except common '+08...' Indonesian typo)
+  if (hasExplicitPlus) {
+    if (cleaned.startsWith('08') && cleaned.length >= 9) {
+      return '62' + cleaned.slice(1);
+    }
+    return cleaned;
+  }
+
+  // Indonesian local leading '08' (e.g. 0812... -> 62812...)
   if (cleaned.startsWith('08')) {
-    cleaned = '62' + cleaned.slice(1);
-  } else if (cleaned.startsWith('8') && cleaned.length >= 9 && cleaned.length <= 13) {
-    cleaned = '62' + cleaned;
+    return '62' + cleaned.slice(1);
+  }
+
+  // Bare Indonesian mobile without leading '0' or '62' (e.g. 8138884240 -> 628138884240)
+  if (INDONESIAN_BARE_MOBILE_RE.test(cleaned)) {
+    return '62' + cleaned;
   }
 
   return cleaned;
