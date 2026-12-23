@@ -1,10 +1,17 @@
 import { query } from '@/lib/db';
 
-// Nomor WhatsApp resmi MTI yang mengirim pesan sistem (WatZap).
-// Peserta/calon peserta harus menyimpannya di kontak agar pesan tidak dianggap spam/diblokir.
-export const MTI_WA_DIGITS = '628138884240';
-export const MTI_WA_DISPLAY = '0813-8884-240';
-export const MTI_WA_LINK = `https://wa.me/${MTI_WA_DIGITS}`;
+export {
+  MTI_WA_DIGITS,
+  MTI_WA_DISPLAY,
+  MTI_WA_RAW_LOCAL,
+  MTI_WA_E164,
+  MTI_WA_E164_COMPACT,
+  MTI_WA_CONTACT_NAME,
+  MTI_WA_LINK,
+  MTI_WA_GREET_TEXT,
+  MTI_WA_GREET_LINK,
+  MTI_WA_VCF_PATH,
+} from '@/lib/wa-contact-constants';
 
 let columnEnsured = false;
 

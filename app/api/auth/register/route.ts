@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { queryOne, query } from '@/lib/db';
+import { NextRequest } from 'next/server';
+import { queryOne } from '@/lib/db';
 import { hashPassword } from '@/lib/auth';
 import { authRateLimit, getClientIP } from '@/lib/rate-limiter';
 import {
@@ -13,6 +13,7 @@ import {
 import { logger } from '@/lib/logger-secure';
 import { ApiResponses } from '@/lib/api-responses';
 import { authSchemas } from '@/lib/schemas';
+import { ensureWaContactColumn, MTI_WA_DISPLAY } from '@/lib/wa-contact';
 import crypto from 'crypto';
 
 // Misspelled provider domains seen in registrations -> the intended domain
@@ -51,15 +52,26 @@ export async function POST(request: NextRequest) {
   let body: any;
 
   try {
-    body = await request.json();
+    const rawBody = await request.json();
 
     // 1. Validate request body with Zod schema
-    const validation = authSchemas.register.safeParse(body);
+    const validation = authSchemas.register.safeParse(rawBody);
     if (!validation.success) {
       return ApiResponses.validationError(validation.error.issues);
     }
 
-    body = validation.data;
+    body = { ...validation.data, honeypot: rawBody?.honeypot };
+
+    // 1b. Require official MTI WhatsApp contact saved confirmation
+    if (body.wa_contact_saved !== true) {
+      return ApiResponses.customValidationError([
+        {
+          field: 'wa_contact_saved',
+          message: `Ukhti wajib menyimpan nomor resmi WhatsApp Admin MTI (${MTI_WA_DISPLAY}) di kontak HP terlebih dahulu`,
+          code: 'REQUIRED',
+        },
+      ]);
+    }
 
     // 2. reCAPTCHA validation (if configured in production)
     if (process.env.NODE_ENV === 'production' && process.env.RECAPTCHA_SECRET_KEY) {
@@ -175,14 +187,14 @@ export async function POST(request: NextRequest) {
       }]);
     }
 
-    // 9. Hash password & default new public signups to calon_thalibah
-    // (Upgraded to 'thalibah' + auto-NIT only after Daftar Ulang approval or Pra-Tikrar placement)
+    // 9. Ensure wa_contact_saved_at column exists & hash password
+    await ensureWaContactColumn();
     const passwordHash = await hashPassword(body.password);
     const newUserId = crypto.randomUUID();
     const role = 'calon_thalibah';
     const roles = ['calon_thalibah'];
 
-    // 10. Insert user into PostgreSQL users table
+    // 10. Insert user into PostgreSQL users table (with wa_contact_saved_at = NOW())
     const insertedUser = await queryOne(
       `INSERT INTO users (
         id, email, password_hash, full_name, nama_kunyah,
@@ -191,6 +203,7 @@ export async function POST(request: NextRequest) {
         tanggal_lahir, tempat_lahir, jenis_kelamin,
         pekerjaan, alasan_daftar,
         role, roles, is_active, is_blacklisted,
+        wa_contact_saved_at,
         created_at, updated_at
       ) VALUES (
         $1, $2, $3, $4, $5,
@@ -199,6 +212,7 @@ export async function POST(request: NextRequest) {
         $13, $14, $15,
         $16, $17,
         $18, $19, true, false,
+        NOW(),
         NOW(), NOW()
       ) RETURNING id, email, full_name, role, roles`,
       [

@@ -20,6 +20,7 @@ import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useFormSettings } from '@/hooks/useFormSettings'
+import { WaOfficialContactCard } from '@/components/WaOfficialContactCard'
 import { useAlumniRegistrationAccess } from '@/hooks/useAlumniRegistrationAccess'
 import { getRequiredSelectionExam } from '@/lib/exam-utils'
 import {
@@ -133,8 +134,8 @@ const FALLBACK_QUESTIONS: Record<string, { label: string; description: string | 
     is_required: false
   },
   saved_contact: {
-    label: "Apakah Ukhti sudah simpan nomor Whatsapp Admin Kak Mara 0813-1365-0842, Uni Dewi 0856-771-2914, Kak Dewi Nurhayati 0895-1898-4279, Kak Donna 0812-1224-0079, Kak Ucy 0822-2937-0282, Kak Lina 0853-4011-4111, Kak Vivi 0857-0623-2865, Kak Wara 0822-2010-0262?",
-    description: "Bismillah.. Alhamdulillah saya sudah simpan nomor hp Kak Mara, Uni Dewi, dan admin lainnya.",
+    label: "Apakah Ukhti sudah simpan nomor WhatsApp Resmi Admin MTI (0813-8884-240), serta nomor Admin Kak Mara 0813-1365-0842, Uni Dewi 0856-771-2914, Kak Dewi Nurhayati 0895-1898-4279, Kak Donna 0812-1224-0079, Kak Ucy 0822-2937-0282, Kak Lina 0853-4011-4111, Kak Vivi 0857-0623-2865, Kak Wara 0822-2010-0262?",
+    description: "Bismillah.. Alhamdulillah saya sudah simpan nomor resmi WhatsApp Admin MTI (0813-8884-240), Kak Mara, Uni Dewi, dan admin lainnya.",
     warning_text: "Yang akan di-add ke grup hanya yang bisa langsung kak Mara add saja.. kami tidak akan mengirimkan invitation link bagi yang tidak bisa di-add karena tidak mau save nomor admin.",
     is_required: true
   },
@@ -1160,6 +1161,7 @@ export default function ThalibahBatch2Page() {
               {getQuestionMeta('saved_contact').label}
               {getQuestionMeta('saved_contact').is_required && <span className="text-red-500">*</span>}
             </Label>
+            <WaOfficialContactCard showCheckbox={false} compact />
             <div className="space-y-2 sm:space-y-3">
               <div className="flex items-start space-x-2 sm:space-x-4 p-3 sm:p-4 border-2 rounded-lg hover:bg-green-50 transition-all duration-200 cursor-pointer hover:border-green-300">
                 <input
@@ -1168,7 +1170,14 @@ export default function ThalibahBatch2Page() {
                   id="saved_contact_yes"
                   value="yes"
                   checked={formData.saved_contact}
-                  onChange={() => handleInputChange('saved_contact', true)}
+                  onChange={() => {
+                    handleInputChange('saved_contact', true)
+                    fetch('/api/user/wa-contact', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ saved: true }),
+                    }).catch(() => {})
+                  }}
                   className="mt-1 w-4 h-4 sm:w-5 sm:h-5 text-green-600 focus:ring-green-500"
                 />
                 <Label htmlFor="saved_contact_yes" className="text-sm sm:text-base font-medium text-gray-700 cursor-pointer flex-1">

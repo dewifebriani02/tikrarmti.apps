@@ -17,11 +17,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
-import { Crown, Heart, ArrowRight, HelpCircle, Eye, EyeOff } from "lucide-react";
+import { HelpCircle, Eye, EyeOff } from "lucide-react";
 import { PhoneInput } from "@/components/ui/phone-input";
+import { WaOfficialContactCard } from "@/components/WaOfficialContactCard";
+import { MTI_WA_DISPLAY } from "@/lib/wa-contact-constants";
 import { validatePhoneNumberFormat } from "@/lib/utils/sanitize";
 import { negaraList, provinsiList, zonaWaktuList, isTimezoneMatchForCountry } from "@/lib/data/registration-data";
-import { countryCodes, getCountryCodeByName } from "@/lib/data/country-codes";
+import { getCountryCodeByName } from "@/lib/data/country-codes";
 
 function RegisterPageContent() {
   const router = useRouter();
@@ -44,6 +46,7 @@ function RegisterPageContent() {
     jenisKelamin: '',
     pekerjaan: '',
     alasanDaftar: '',
+    simpanKontakMti: false,
     setujuSyarat: false,
     mathAnswer: '',
     honeypot: '' // Field for bots
@@ -107,6 +110,7 @@ function RegisterPageContent() {
       jenisKelamin: '',
       pekerjaan: '',
       alasanDaftar: '',
+      simpanKontakMti: false,
       setujuSyarat: false,
       mathAnswer: '',
       honeypot: ''
@@ -213,6 +217,10 @@ function RegisterPageContent() {
       newErrors.alasanDaftar = 'Alasan mendaftar minimal 10 karakter';
     }
 
+    if (!formData.simpanKontakMti) {
+      newErrors.simpanKontakMti = `Ukhti wajib menyimpan nomor resmi WhatsApp Admin MTI (${MTI_WA_DISPLAY}) di kontak HP terlebih dahulu`;
+    }
+
     if (!formData.setujuSyarat) {
       newErrors.setujuSyarat = 'Ukhti harus menyetujui syarat dan ketentuan';
     }
@@ -277,6 +285,7 @@ function RegisterPageContent() {
           jenis_kelamin: formData.jenisKelamin,
           pekerjaan: formData.pekerjaan,
           alasan_daftar: formData.alasanDaftar,
+          wa_contact_saved: formData.simpanKontakMti,
           role: 'calon_thalibah',
           honeypot: formData.honeypot // Bot protection
         }),
@@ -298,17 +307,11 @@ function RegisterPageContent() {
       } else {
         // Extract error message from various possible formats
         const getErrorMessage = (response: any): string => {
-          console.log('[DEBUG] getErrorMessage input:', response);
-          console.log('[DEBUG] response type:', typeof response);
-          console.log('[DEBUG] response.error:', response?.error);
-          console.log('[DEBUG] response.error type:', typeof response?.error);
-
           if (typeof response === 'string') return response;
 
           // Check for validation errors with issues array (highest priority for specific messages)
           if (response?.error?.details?.issues && Array.isArray(response.error.details.issues)) {
             const issues = response.error.details.issues;
-            console.log('[DEBUG] Using validation issues:', issues);
 
             // Map field names to user-friendly labels
             const fieldLabels: Record<string, string> = {
@@ -327,6 +330,7 @@ function RegisterPageContent() {
               jenis_kelamin: 'Jenis Kelamin',
               pekerjaan: 'Pekerjaan',
               alasan_daftar: 'Alasan Mendaftar',
+              wa_contact_saved: 'Simpan Kontak Admin MTI',
               recaptcha: 'reCAPTCHA',
               general: 'Registrasi'
             };
@@ -344,25 +348,20 @@ function RegisterPageContent() {
           }
 
           if (response?.error?.message) {
-            console.log('[DEBUG] Using response.error.message:', response.error.message);
             return response.error.message;
           }
           if (response?.error?.code) {
-            console.log('[DEBUG] Using response.error.code:', response.error.code);
             return `Error: ${response.error.code}`;
           }
           if (response?.message) return response.message;
           if (response?.error) {
-            console.log('[DEBUG] Stringifying response.error');
             return JSON.stringify(response.error);
           }
-          console.log('[DEBUG] Using default message');
           return 'Registrasi gagal';
         };
 
         const errorMessage = getErrorMessage(data);
-        console.log('[DEBUG] Final error message:', errorMessage, 'Type:', typeof errorMessage);
-        
+
         // Check for rate limit messages from Supabase GoTrue
         const lowerMsg = typeof errorMessage === 'string' ? errorMessage.toLowerCase() : '';
         if (
@@ -696,6 +695,14 @@ function RegisterPageContent() {
               />
               {errors.alasanDaftar && <p className="text-red-500 text-sm mt-1">{errors.alasanDaftar}</p>}
             </div>
+
+            {/* Wajib Simpan Nomor Resmi WhatsApp Admin MTI */}
+            <WaOfficialContactCard
+              checked={Boolean(formData.simpanKontakMti)}
+              onCheckedChange={(checked) => handleInputChange('simpanKontakMti', checked)}
+              checkboxId="register-simpan-kontak-mti"
+              error={errors.simpanKontakMti}
+            />
 
             {/* Syarat dan Ketentuan */}
             <div className="flex items-start space-x-2">

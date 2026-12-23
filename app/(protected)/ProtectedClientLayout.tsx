@@ -5,12 +5,10 @@ import { usePathname } from 'next/navigation'
 import DashboardSidebar from '@/components/DashboardSidebar'
 import BottomNavbar from '@/components/BottomNavbar'
 import GlobalAuthenticatedHeader from '@/components/GlobalAuthenticatedHeader'
-import { isStaff } from '@/lib/roles'
-import Footer from '@/components/Footer'
+import { WaContactGate } from '@/components/WaContactGate'
 
 import { AuthProvider } from '@/contexts/AuthContext'
 import { PersonaProvider } from '@/contexts/PersonaContext'
-import { cn } from '@/lib/utils'
 import { useInfaqStatus } from '@/hooks/useInfaqStatus'
 import { InfaqReminderBanner } from '@/components/InfaqReminderBanner'
 import { InfaqSuspendGuard } from '@/components/InfaqSuspendGuard'
@@ -24,6 +22,8 @@ interface ProtectedClientLayoutProps {
     primaryRole: string
     roles: string[]
     canAccessMurojaah?: boolean
+    waContactSaved?: boolean
+    isAdmin?: boolean
     student_id_number?: string
     current_juz?: string
     avatar_url?: string
@@ -89,6 +89,12 @@ export default function ProtectedClientLayout({ children, user }: ProtectedClien
                   isSidebarOpen={isSidebarOpen}
                   isMounted={isMounted}
                   showSidebarToggle={true}
+                />
+                {/* Global WA Contact Gate (Opsi A: Popup per sesi + Sticky Strip atas) */}
+                <WaContactGate
+                  userId={user.id}
+                  initialSaved={Boolean(user.waContactSaved)}
+                  isAdmin={Boolean(user.isAdmin)}
                 />
               </div>
             )}

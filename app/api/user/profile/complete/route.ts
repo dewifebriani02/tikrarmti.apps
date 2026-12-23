@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createSupabaseAdmin } from '@/lib/supabase'
+import { query, queryOne } from '@/lib/db'
 import { logger } from '@/lib/logger-secure'
 import { getClientIP } from '@/lib/rate-limiter'
 import { authSchemas } from '@/lib/schemas'
 import { ApiResponses } from '@/lib/api-responses'
+import { ensureWaContactColumn, MTI_WA_DISPLAY } from '@/lib/wa-contact'
 import {
-  sanitizeEmail,
   sanitizeName,
   sanitizePhone,
   sanitizeAddress,
@@ -64,6 +65,21 @@ export async function POST(request: NextRequest) {
     }
 
     const validatedData = validation.data
+
+    // Ensure wa_contact_saved_at column exists & verify confirmation unless already saved
+    await ensureWaContactColumn()
+    const existingWaRow = await queryOne<{ wa_contact_saved_at: string | null }>(
+      'SELECT wa_contact_saved_at FROM users WHERE id = $1',
+      [user.id]
+    )
+
+    if (!existingWaRow?.wa_contact_saved_at && validatedData.wa_contact_saved !== true) {
+      return ApiResponses.customValidationError([{
+        field: 'wa_contact_saved',
+        message: `Ukhti wajib menyimpan nomor resmi WhatsApp Admin MTI (${MTI_WA_DISPLAY}) di kontak HP terlebih dahulu`,
+        code: 'REQUIRED'
+      }])
+    }
 
     // Sanitize inputs
     try {
@@ -192,6 +208,12 @@ export async function POST(request: NextRequest) {
 
         result = newUser
       }
+
+      // Persist wa_contact_saved_at timestamp in PostgreSQL
+      await query(
+        'UPDATE users SET wa_contact_saved_at = COALESCE(wa_contact_saved_at, NOW()) WHERE id = $1',
+        [user.id]
+      )
 
       // Also update user metadata in auth
       try {

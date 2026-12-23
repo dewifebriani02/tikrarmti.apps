@@ -102,6 +102,7 @@ export const authSchemas = {
     jenis_kelamin: z.enum(['Laki-laki', 'Perempuan']),
     pekerjaan: z.string().min(1, 'Pekerjaan harus diisi'),
     alasan_daftar: z.string().min(10, 'Alasan daftar minimal 10 karakter'),
+    wa_contact_saved: z.boolean().optional(),
     recaptchaToken: z.string().optional(),
   }),
 }

@@ -17,6 +17,8 @@ import {
 import { Card } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { PhoneInput } from '@/components/ui/phone-input'
+import { WaOfficialContactCard } from '@/components/WaOfficialContactCard'
+import { MTI_WA_DISPLAY } from '@/lib/wa-contact-constants'
 import { validatePhoneNumberFormat } from '@/lib/utils/sanitize'
 import { negaraList, provinsiList, zonaWaktuList, isTimezoneMatchForCountry } from '@/lib/data/registration-data'
 import { AlertCircle, CheckCircle, Loader2 } from 'lucide-react'
@@ -29,6 +31,7 @@ const API_FIELD_TO_FORM_FIELD: Record<string, string> = {
   tempat_lahir: 'tempatLahir',
   jenis_kelamin: 'jenisKelamin',
   alasan_daftar: 'alasanDaftar',
+  wa_contact_saved: 'simpanKontakMti',
 }
 
 export default function LengkapiProfilePage() {
@@ -49,6 +52,7 @@ export default function LengkapiProfilePage() {
     jenisKelamin: '',
     pekerjaan: '',
     alasanDaftar: '',
+    simpanKontakMti: false,
     setujuSyarat: false
   })
 
@@ -113,6 +117,7 @@ export default function LengkapiProfilePage() {
           jenisKelamin: userData.jenis_kelamin || prev.jenisKelamin,
           pekerjaan: userData.pekerjaan || prev.pekerjaan,
           alasanDaftar: userData.alasan_daftar || prev.alasanDaftar,
+          simpanKontakMti: Boolean(userData.wa_contact_saved_at) || prev.simpanKontakMti,
         }))
       } catch (error) {
         console.error('Error verifying session/profile:', error)
@@ -176,6 +181,10 @@ export default function LengkapiProfilePage() {
       }
     }
 
+    if (!formData.simpanKontakMti) {
+      newErrors.simpanKontakMti = `Ukhti wajib menyimpan nomor resmi WhatsApp Admin MTI (${MTI_WA_DISPLAY}) di kontak HP terlebih dahulu`
+    }
+
     // Agreement checkbox
     if (!formData.setujuSyarat) {
       newErrors.setujuSyarat = 'Ukhti harus menyetujui syarat dan ketentuan'
@@ -213,6 +222,7 @@ export default function LengkapiProfilePage() {
         jenis_kelamin: formData.jenisKelamin,
         pekerjaan: formData.pekerjaan,
         alasan_daftar: formData.alasanDaftar,
+        wa_contact_saved: formData.simpanKontakMti,
         role: 'calon_thalibah'
       }
 
@@ -565,6 +575,14 @@ export default function LengkapiProfilePage() {
                 <p className="text-red-500 text-sm mt-1">{errors.alasanDaftar}</p>
               )}
             </div>
+
+            {/* Wajib Simpan Nomor Resmi WhatsApp Admin MTI */}
+            <WaOfficialContactCard
+              checked={Boolean(formData.simpanKontakMti)}
+              onCheckedChange={(checked) => handleInputChange('simpanKontakMti', checked)}
+              checkboxId="lengkapi-profile-simpan-kontak-mti"
+              error={errors.simpanKontakMti}
+            />
 
             {/* Agreement */}
             <div className="flex items-start space-x-2">

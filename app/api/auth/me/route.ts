@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { queryOne } from '@/lib/db';
 import { canAccessMurojaah40x } from '@/lib/murojaah-access';
+import { ensureWaContactColumn } from '@/lib/wa-contact';
 
 export async function GET() {
   try {
@@ -17,7 +19,14 @@ export async function GET() {
       }, { status: 401 });
     }
 
-    const canAccessMurojaah = await canAccessMurojaah40x(user);
+    await ensureWaContactColumn();
+    const [canAccessMurojaah, waContactRow] = await Promise.all([
+      canAccessMurojaah40x(user),
+      queryOne<{ wa_contact_saved_at: string | null }>(
+        'SELECT wa_contact_saved_at FROM users WHERE id = $1',
+        [user.id]
+      ),
+    ]);
 
     const userResponse = {
       id: user.id,
@@ -43,6 +52,7 @@ export async function GET() {
       alasan_daftar: user.alasan_daftar,
       student_id_number: user.student_id_number,
       current_juz: user.current_juz,
+      wa_contact_saved_at: waContactRow?.wa_contact_saved_at ?? null,
     };
 
     return NextResponse.json({

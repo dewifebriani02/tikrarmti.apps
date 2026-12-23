@@ -1,6 +1,7 @@
 import { getCurrentUser } from '@/lib/auth';
 import { queryOne } from '@/lib/db';
 import { canAccessMurojaah40x } from '@/lib/murojaah-access';
+import { ensureWaContactColumn } from '@/lib/wa-contact';
 import { redirect } from 'next/navigation';
 import ProtectedClientLayout from './ProtectedClientLayout';
 import { validateEnv, getOwnerEmails } from '@/lib/env';
@@ -9,7 +10,6 @@ import {
   getPrimaryRole,
   getRoleRank,
   consolidateRoles,
-  isAdmin,
   ADMIN_RANK,
   STAFF_RANK_THRESHOLD
 } from '@/lib/roles';
@@ -52,14 +52,19 @@ export default async function ProtectedLayout({
 
   const normalizedRole = distinctRoles.includes(primaryRole) ? primaryRole : 'calon_thalibah';
 
-  // 3. FREEZE APPLICATION GUARD: Check if the app is frozen (maintenance mode)
-  const [freezeSetting, canAccessMurojaah] = await Promise.all([
+  // 3. FREEZE APPLICATION GUARD & WA CONTACT SAVED STATUS
+  await ensureWaContactColumn();
+  const [freezeSetting, canAccessMurojaah, waContactRow] = await Promise.all([
     queryOne('SELECT value FROM system_settings WHERE key = $1', ['app_is_frozen']),
     canAccessMurojaah40x({
       id: userData.id,
       role: userData.role,
       roles: distinctRoles,
     }),
+    queryOne<{ wa_contact_saved_at: string | null }>(
+      'SELECT wa_contact_saved_at FROM users WHERE id = $1',
+      [userData.id]
+    ),
   ]);
 
   if (freezeSetting && freezeSetting.value?.frozen) {
@@ -95,6 +100,8 @@ export default async function ProtectedLayout({
         primaryRole: normalizedRole,
         roles: distinctRoles,
         canAccessMurojaah,
+        waContactSaved: Boolean(waContactRow?.wa_contact_saved_at),
+        isAdmin: primaryRank >= ADMIN_RANK,
         avatar_url: userData.avatar_url,
         whatsapp: userData.whatsapp,
         telegram: userData.telegram,
