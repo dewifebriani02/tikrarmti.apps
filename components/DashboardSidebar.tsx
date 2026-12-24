@@ -115,6 +115,11 @@ export default function DashboardSidebar({ isOpen = false, onClose }: UniversalS
 
       baseItems.push({ type: 'header', label: 'Alur Pembelajaran' });
       baseItems.push({
+        href: '/admin/kalender',
+        label: 'Kalender Kurikulum',
+        icon: <Calendar className="h-5 w-5 text-emerald-600" />,
+      });
+      baseItems.push({
         href: '/admin/halaqah',
         label: 'Manajemen Halaqah',
         icon: <Users className="h-5 w-5" />,
@@ -231,6 +236,11 @@ export default function DashboardSidebar({ isOpen = false, onClose }: UniversalS
         label: 'Dasbor Pengawas',
         icon: <LayoutGrid className="h-5 w-5 text-blue-600" />,
       });
+      baseItems.push({
+        href: '/kalender',
+        label: 'Kalender MTI',
+        icon: <Calendar className="h-5 w-5 text-emerald-600" />,
+      });
 
       baseItems.push({ type: 'header', label: 'Pengawasan Halaqah' });
       baseItems.push({
@@ -282,6 +292,11 @@ export default function DashboardSidebar({ isOpen = false, onClose }: UniversalS
         label: 'Dasbor Pengajar',
         icon: <LayoutGrid className="h-5 w-5 text-emerald-600" />,
       });
+      baseItems.push({
+        href: '/kalender',
+        label: 'Kalender MTI',
+        icon: <Calendar className="h-5 w-5 text-emerald-600" />,
+      });
 
       baseItems.push({ type: 'header', label: 'Pengajaran & Bimbingan' });
       baseItems.push({
@@ -328,6 +343,11 @@ export default function DashboardSidebar({ isOpen = false, onClose }: UniversalS
         href: '/perjalanan-saya',
         label: 'Perjalanan Saya',
         icon: <BarChart3 className="h-5 w-5" />,
+      });
+      baseItems.push({
+        href: '/kalender',
+        label: 'Kalender MTI',
+        icon: <Calendar className="h-5 w-5 text-emerald-600" />,
       });
 
       baseItems.push({ type: 'header', label: 'Halaqah & Pembelajaran' });
@@ -406,6 +426,11 @@ export default function DashboardSidebar({ isOpen = false, onClose }: UniversalS
         label: 'Perjalanan Saya',
         icon: <BarChart3 className="h-5 w-5" />,
       });
+      baseItems.push({
+        href: '/kalender',
+        label: 'Kalender MTI',
+        icon: <Calendar className="h-5 w-5 text-emerald-600" />,
+      });
 
       // 2. Alur Pembelajaran Aktif
       baseItems.push({ type: 'header', label: 'Pembelajaran' });
@@ -458,8 +483,11 @@ export default function DashboardSidebar({ isOpen = false, onClose }: UniversalS
         label: 'Testimoni & Alumni',
         icon: <Users className="h-5 w-5" />,
       });
-      // Pendaftaran Mu'allimah ditutup untuk umum; hanya tampil bagi pengguna yang sudah berstatus Mu'allimah / Admin.
-      if ((user?.roles || []).some((r) => r === 'muallimah' || r === 'admin' || r === 'super_admin')) {
+      // Pendaftaran Mu'allimah ditutup untuk umum; hanya tampil bagi Mu'allimah, Kader Mu'allimah, atau Admin.
+      if (
+        Boolean((user as any)?.is_kader_muallimah) ||
+        (user?.roles || []).some((r) => r === 'muallimah' || r === 'admin' || r === 'super_admin')
+      ) {
         baseItems.push({
           href: '/pendaftaran/muallimah',
           label: 'Daftar Muallimah',

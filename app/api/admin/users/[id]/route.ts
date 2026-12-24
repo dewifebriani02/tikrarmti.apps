@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { requireAdmin } from '@/lib/rbac';
-import { query, queryOne, transaction } from '@/lib/db';
+import { queryOne, transaction } from '@/lib/db';
+import { ensureMtiFeatureSchema } from '@/lib/juz-progression-server';
 
 const supabaseAdmin = createSupabaseAdmin();
 
@@ -87,7 +88,6 @@ async function getLegacyCheck(userId: string): Promise<LegacyCheckResult> {
 
 /**
  * GET /api/admin/users/[id]
- * Mengambil detail status akun dan memeriksa keberadaan data legacy (riwayat transaksi/akademik)
  */
 export async function GET(
   request: NextRequest,
@@ -97,13 +97,16 @@ export async function GET(
     const authError = await requireAdmin();
     if (authError) return authError;
 
+    await ensureMtiFeatureSchema();
+
     const userId = params.id;
     if (!userId) {
       return NextResponse.json({ error: 'User ID is required' }, { status: 400 });
     }
 
     const user = await queryOne(
-      `SELECT id, full_name, email, role, roles, whatsapp, student_id_number, is_active, is_blacklisted, created_at, avatar_url
+      `SELECT id, full_name, email, role, roles, whatsapp, student_id_number, is_active, is_blacklisted,
+              is_kader_muallimah, admin_allow_tikrar_without_juz30, created_at, avatar_url
        FROM users WHERE id = $1`,
       [userId]
     );
@@ -141,9 +144,76 @@ export async function GET(
 }
 
 /**
+ * PATCH /api/admin/users/[id]
+ * Update MTI access/override flags on a user (`is_kader_muallimah`, `admin_allow_tikrar_without_juz30`).
+ */
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const authError = await requireAdmin();
+    if (authError) return authError;
+
+    await ensureMtiFeatureSchema();
+
+    const userId = params.id;
+    if (!userId) {
+      return NextResponse.json({ error: 'User ID is required' }, { status: 400 });
+    }
+
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Data tidak valid' }, { status: 400 });
+    }
+
+    const updates: string[] = [];
+    const values: any[] = [];
+
+    if (typeof body.is_kader_muallimah === 'boolean') {
+      values.push(body.is_kader_muallimah);
+      updates.push(`is_kader_muallimah = $${values.length}`);
+    }
+    if (typeof body.admin_allow_tikrar_without_juz30 === 'boolean') {
+      values.push(body.admin_allow_tikrar_without_juz30);
+      updates.push(`admin_allow_tikrar_without_juz30 = $${values.length}`);
+    }
+
+    if (updates.length === 0) {
+      return NextResponse.json(
+        { error: 'Tidak ada field yang valid untuk diperbarui' },
+        { status: 400 }
+      );
+    }
+
+    values.push(userId);
+    const updated = await queryOne(
+      `UPDATE users
+       SET ${updates.join(', ')}, updated_at = NOW()
+       WHERE id = $${values.length}
+       RETURNING id, full_name, is_kader_muallimah, admin_allow_tikrar_without_juz30`,
+      values
+    );
+
+    if (!updated) {
+      return NextResponse.json({ error: 'User tidak ditemukan' }, { status: 404 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      user: updated,
+    });
+  } catch (error: any) {
+    console.error('[Admin Users PATCH API] Error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}
+
+/**
  * DELETE /api/admin/users/[id]
- * Hapus permanen hanya untuk akun yang belum memiliki legacy data.
- * Akun yang telah memiliki riwayat data (legacy) ditolak untuk dihapus permanen demi integritas sistem.
  */
 export async function DELETE(
   request: NextRequest,
@@ -158,7 +228,6 @@ export async function DELETE(
       return NextResponse.json({ error: 'User ID is required' }, { status: 400 });
     }
 
-    // 1. Ambil data user
     const targetUser = await queryOne(
       `SELECT id, full_name, email, role, roles FROM users WHERE id = $1`,
       [userId]
@@ -168,7 +237,6 @@ export async function DELETE(
       return NextResponse.json({ error: 'User tidak ditemukan' }, { status: 404 });
     }
 
-    // 2. Proteksi akun Admin / Super Admin
     const userRoles = Array.isArray(targetUser.roles) ? targetUser.roles : [];
     const isAdmin =
       targetUser.role === 'admin' ||
@@ -186,7 +254,6 @@ export async function DELETE(
       );
     }
 
-    // 3. Validasi Keberadaan Data Legacy
     const legacy = await getLegacyCheck(userId);
 
     if (legacy.hasLegacy) {
@@ -204,9 +271,7 @@ export async function DELETE(
       );
     }
 
-    // 4. Eksekusi Penghapusan Permanen (Akun Bersih Tanpa Legacy)
     await transaction(async (client) => {
-      // Bersihkan log transien terkait user ini agar tidak terganjal referensi
       await client.query('DELETE FROM activity_logs WHERE user_id = $1', [userId]);
       await client.query('DELETE FROM audit_logs WHERE user_id = $1', [userId]);
       await client.query('DELETE FROM error_logs WHERE resolved_by = $1', [userId]);
@@ -216,11 +281,9 @@ export async function DELETE(
         [userId]
       );
 
-      // Hapus data pengguna dari tabel users
       await client.query('DELETE FROM users WHERE id = $1', [userId]);
     });
 
-    // 5. Hapus akun dari Supabase Auth jika ada
     try {
       if ((supabaseAdmin as any)?.auth?.admin?.deleteUser) {
         await (supabaseAdmin as any).auth.admin.deleteUser(userId);

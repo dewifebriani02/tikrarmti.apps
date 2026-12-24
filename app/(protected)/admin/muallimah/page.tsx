@@ -1,19 +1,20 @@
 'use client';
 
 import { useState, useEffect, Suspense } from 'react';
-import { Shield, ArrowLeft, GraduationCap, BarChart3, Users, FileText, Sparkles } from 'lucide-react';
+import { Shield, ArrowLeft, ShieldCheck, BarChart3, Users, FileText, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { Toaster } from 'sonner';
 import { MuallimahV2Tab } from '@/components/admin/muallimah-v2/MuallimahV2Tab';
+import { MuallimahKaderTab } from '@/components/admin/muallimah-v2/MuallimahKaderTab';
 import { MuallimahAnalysisTab } from '@/components/admin/muallimah-v2/MuallimahAnalysisTab';
 import { MuallimahAnalysisTableTab } from '@/components/admin/muallimah-v2/MuallimahAnalysisTableTab';
 import { MuallimahAvailabilityTab } from '@/components/admin/muallimah-v2/MuallimahAvailabilityTab';
 import { MuallimahPaidClassesTab } from '@/components/admin/muallimah-v2/MuallimahPaidClassesTab';
 import { cn } from '@/lib/utils';
 
-type ValidTab = 'data' | 'paid_classes' | 'analysis_table' | 'availability' | 'analysis';
+type ValidTab = 'data' | 'kader' | 'paid_classes' | 'analysis_table' | 'availability' | 'analysis';
 
 function AdminMuallimahContent() {
   const { user } = useAuth();
@@ -27,7 +28,7 @@ function AdminMuallimahContent() {
   }, []);
 
   useEffect(() => {
-    if (tabParam && ['data', 'paid_classes', 'analysis_table', 'availability', 'analysis'].includes(tabParam)) {
+    if (tabParam && ['data', 'kader', 'paid_classes', 'analysis_table', 'availability', 'analysis'].includes(tabParam)) {
       setActiveTab(tabParam);
     }
   }, [tabParam]);
@@ -59,7 +60,7 @@ function AdminMuallimahContent() {
                 </div>
                 <div className="flex items-center gap-2 flex-wrap mt-0.5">
                   <h1 className="text-base sm:text-2xl font-black text-gray-900 tracking-tight leading-tight">
-                    Manajemen Mu'allimah MTI
+                    Manajemen Mu&apos;allimah MTI
                   </h1>
                   <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] sm:text-xs font-bold border border-emerald-200/60">
                     V2
@@ -84,6 +85,18 @@ function AdminMuallimahContent() {
             >
               <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
               <span>Data Muallimah</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('kader')}
+              className={cn(
+                "pb-2.5 sm:pb-3.5 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-1.5 sm:gap-2 whitespace-nowrap px-1",
+                activeTab === 'kader'
+                  ? "border-emerald-600 text-emerald-700"
+                  : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+              )}
+            >
+              <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-600 shrink-0" />
+              <span>Grup Kader Mu&apos;allimah</span>
             </button>
             <button
               onClick={() => setActiveTab('paid_classes')}
@@ -139,6 +152,7 @@ function AdminMuallimahContent() {
 
       <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
         {activeTab === 'data' && <MuallimahV2Tab user={user} />}
+        {activeTab === 'kader' && <MuallimahKaderTab />}
         {activeTab === 'paid_classes' && <MuallimahPaidClassesTab />}
         {activeTab === 'analysis_table' && <MuallimahAnalysisTableTab />}
         {activeTab === 'availability' && <MuallimahAvailabilityTab />}

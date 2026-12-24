@@ -4,9 +4,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
+import { queryOne } from '@/lib/db';
 import { logger } from '@/lib/logger-secure';
 import { getRequiredSelectionExam } from '@/lib/exam-utils';
 import { getEffectiveChosenJuz } from '@/lib/exam-registration';
+import { ensureMtiFeatureSchema } from '@/lib/juz-progression-server';
 import { ExamEligibility } from '@/types/exam';
 
 const supabaseAdmin = createSupabaseAdmin();
@@ -162,7 +164,7 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Selection / Daftar Ulang exam rules apply equally to both alumni and new thalibah:
+    // Selection exam rules (#1 & #2):
     // Only Juz 30A has no written exam; 30B -> 30A, XB -> XA, XA -> previous Juz B.
     const requiredExam = getRequiredSelectionExam(registration.chosen_juz);
 
@@ -190,6 +192,58 @@ export async function GET(request: NextRequest) {
 
     const maxAttempts = config?.max_attempts || 1;
     const passingScore = config?.passing_score || 80;
+
+    // Rule #1 & #2:
+    // Alumni who chose "Lanjut" directly after finishing their final exam AND passed the prerequisite
+    // final written exam (>= passingScore) are exempted from retaking the selection written exam.
+    // Alumni who chose "Cuti" or did NOT choose "Lanjut" are treated the same as new registrants
+    // and MUST retake the written selection exam.
+    await ensureMtiFeatureSchema();
+    const postExamDecision = registration.batch_id
+      ? await queryOne<{ decision: 'lanjut' | 'cuti' }>(
+          `SELECT decision
+           FROM alumni_batch_decisions
+           WHERE user_id = $1 AND target_batch_id = $2
+           LIMIT 1`,
+          [user.id, registration.batch_id]
+        )
+      : null;
+
+    const choseLanjutPostExam = Boolean(
+      registration.alumni_post_exam_lanjut === true ||
+        postExamDecision?.decision === 'lanjut'
+    );
+
+    if (choseLanjutPostExam) {
+      const passedPrereqFinalExam = await queryOne<{ id: string; score: number }>(
+        `SELECT id, score
+         FROM exam_attempts
+         WHERE user_id = $1
+           AND exam_type = 'final-exam'
+           AND status = 'submitted'
+           AND juz_number = $2
+           AND score >= $3
+         ORDER BY submitted_at DESC NULLS LAST
+         LIMIT 1`,
+        [user.id, requiredJuz, passingScore]
+      );
+
+      if (passedPrereqFinalExam) {
+        const eligibility: ExamEligibility = {
+          isEligible: false,
+          requiredJuz,
+          requiredJuzCode: requiredExam.code,
+          requiredPackage: requiredExam.package,
+          hasCompleted: true,
+          maxAttempts,
+          attemptsUsed: 0,
+          attemptsRemaining: 0,
+          reason:
+            'Alhamdulillah! Karena Ukhti memilih Lanjut langsung pasca ujian akhir dan telah lulus ujian tulis prasyarat, Ukhti dibebaskan dari ujian tulis seleksi ulang.',
+        };
+        return NextResponse.json({ data: eligibility });
+      }
+    }
 
     // Check existing selection attempts for this user and required juz
     const { data: attempts, error: attemptError } = await supabaseAdmin
@@ -223,6 +277,8 @@ export async function GET(request: NextRequest) {
         ? 'You have already passed this exam'
         : attemptsRemaining === 0
         ? 'You have reached the maximum number of attempts'
+        : postExamDecision?.decision === 'cuti'
+        ? 'Karena Ukhti sebelumnya memilih Cuti / tidak langsung melanjutkan pasca ujian, seleksi disamakan dengan pendaftar baru (wajib mengikuti ujian tulis).'
         : undefined
     };
 

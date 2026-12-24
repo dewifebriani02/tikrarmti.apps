@@ -1,10 +1,9 @@
 import { createServerClient } from '@/lib/supabase/server';
-import { createSupabaseAdmin } from '@/lib/supabase';
 import { NextRequest, NextResponse } from 'next/server';
+import { isMuallimahTikrarHalaqahName } from '@/lib/juz-progression';
+import { evaluateUserMtiEligibility } from '@/lib/juz-progression-server';
 
 // GET /api/halaqah/available-for-thalibah - List halaqah available for thalibah to join
-const supabaseAdmin = createSupabaseAdmin();
-
 export async function GET(request: NextRequest) {
   const supabase = createServerClient();
 
@@ -14,6 +13,16 @@ export async function GET(request: NextRequest) {
     const eligiblePrograms = searchParams.get('eligible_programs');
     const preferredJuz = searchParams.get('preferred_juz');
     const thalibahId = searchParams.get('thalibah_id');
+
+    const { data: { user: authUser } } = await supabase.auth.getUser();
+    const effectiveUserId = authUser?.id || thalibahId || null;
+
+    // Rule #5: Only registered senior Mu'allimah who are NOT Alumni (or Admin) may see Halaqah 'Mu'allimah Tikrar Tahfidz'
+    let canSeeMuallimahTikrarHalaqah = false;
+    if (effectiveUserId) {
+      const mtiEligibility = await evaluateUserMtiEligibility(effectiveUserId, batchId);
+      canSeeMuallimahTikrarHalaqah = mtiEligibility.canRegisterHalaqahMuallimahTikrar;
+    }
 
     // If thalibah_id is provided, check their enrollment to avoid showing halaqah they're already in
     const enrolledHalaqahIds: string[] = [];
@@ -63,17 +72,23 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
+    // Rule #5 filter
+    const visibleHalaqah = (halaqah || []).filter((h: any) => {
+      if (isMuallimahTikrarHalaqahName(h.name)) {
+        return canSeeMuallimahTikrarHalaqah;
+      }
+      return true;
+    });
+
     // Enrich with capacity info for each halaqah
     const halaqahWithCapacity = await Promise.all(
-      (halaqah || []).map(async (h: any) => {
-        // Count active students
+      visibleHalaqah.map(async (h: any) => {
         const { count: activeCount } = await supabase
           .from('halaqah_students')
           .select('*', { count: 'exact', head: true })
           .eq('halaqah_id', h.id)
           .eq('status', 'active');
 
-        // Count waitlist students
         const { count: waitlistCount } = await supabase
           .from('halaqah_students')
           .select('*', { count: 'exact', head: true })
@@ -85,7 +100,6 @@ export async function GET(request: NextRequest) {
         const active = activeCount || 0;
         const waitlist = waitlistCount || 0;
 
-        // Check if user is enrolled
         const isEnrolled = enrolledHalaqahIds.includes(h.id);
         let enrollmentStatus = null;
         if (isEnrolled) {

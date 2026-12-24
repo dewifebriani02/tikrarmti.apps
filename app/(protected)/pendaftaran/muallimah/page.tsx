@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
-import { Calendar, BookOpen, GraduationCap, Loader2, Info, Clock, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { Calendar, BookOpen, GraduationCap, Loader2, Info, Clock, ShieldCheck, CheckCircle2, Lock } from 'lucide-react';
 import {
   RegistrationEditPhaseBanner,
   EditHistoryTimeline,
@@ -56,6 +56,7 @@ type MuallimahFormData = {
   preferred_pratikrar_methods: string[];
   class_tikrar: boolean;
   class_pratikrar: boolean;
+  class_halaqah_muallimah_tikrar?: boolean;
   preferred_max_thalibah?: number;
   
   // Jadwal Terpisah
@@ -279,6 +280,20 @@ function MuallimahRegistrationContent() {
   const [editPhase, setEditPhase] = useState<EditPhaseClientInfo | null>(null);
   const [editHistory, setEditHistory] = useState<EditHistoryItem[]>([]);
   const [editReason, setEditReason] = useState('');
+  const [eligibility, setEligibility] = useState<{
+    isAdmin: boolean;
+    isAlumni: boolean;
+    isRegisteredMuallimahRole: boolean;
+    isKaderMuallimah: boolean;
+    completedJuzs: number[];
+    activeJuzs: number[];
+    hasCompletedJuz30: boolean;
+    canRegisterMuallimahTikrar: boolean;
+    canRegisterHalaqahMuallimahTikrar: boolean;
+    canAccessMuallimahPortal: boolean;
+    teachingEligibilityByJuz: Record<number, { eligible: boolean; reason: string; matchedBy?: string }>;
+  } | null>(null);
+  const [eligibilityLoaded, setEligibilityLoaded] = useState(false);
 
   const [formData, setFormData] = useState<MuallimahFormData>({
     tajweed_institution: '',
@@ -294,8 +309,9 @@ function MuallimahRegistrationContent() {
     
     preferred_juz: [],
     preferred_pratikrar_methods: [],
-    class_tikrar: true,
+    class_tikrar: false,
     class_pratikrar: false,
+    class_halaqah_muallimah_tikrar: false,
     preferred_max_thalibah: 10,
     
     schedule_tikrar_day: '',
@@ -337,15 +353,23 @@ function MuallimahRegistrationContent() {
     loadQuestions();
   }, []);
 
-  // Synchronize preferred_juz with memorized_juz (Mu'allimah cannot teach juz she hasn't memorized)
+  // Synchronize preferred_juz with memorized_juz AND MTI teaching eligibility rules (#8 & #9)
   useEffect(() => {
     if (formData.preferred_juz.length > 0) {
-      const adjustedPreferred = formData.preferred_juz.filter(v => formData.memorized_juz.includes(v));
+      const adjustedPreferred = formData.preferred_juz.filter(v => {
+        if (!formData.memorized_juz.includes(v)) return false;
+        if (eligibility && !eligibility.isAdmin) {
+          const juzNum = parseInt(v, 10);
+          const rule = eligibility.teachingEligibilityByJuz?.[juzNum];
+          if (rule && !rule.eligible) return false;
+        }
+        return true;
+      });
       if (adjustedPreferred.length !== formData.preferred_juz.length) {
         setFormData(prev => ({ ...prev, preferred_juz: adjustedPreferred }));
       }
     }
-  }, [formData.memorized_juz, formData.preferred_juz]);
+  }, [formData.memorized_juz, formData.preferred_juz, eligibility]);
 
   const getQuestionMeta = (key: string) => {
     const dbQ = questions.find(q => q.field_key === key);
@@ -504,7 +528,20 @@ function MuallimahRegistrationContent() {
         throw new Error(json?.error?.message || json?.error || 'Gagal memuat data pendaftaran');
       }
 
-      const { profile, akad, editPhase: fetchedPhase, history: fetchedHistory } = json.data || {};
+      const { profile, akad, editPhase: fetchedPhase, history: fetchedHistory, eligibility: fetchedEligibility } = json.data || {};
+      if (fetchedEligibility) {
+        setEligibility(fetchedEligibility);
+        setEligibilityLoaded(true);
+        if (!akad) {
+          setFormData(prev => ({
+            ...prev,
+            class_tikrar: Boolean(fetchedEligibility.canRegisterMuallimahTikrar),
+            class_pratikrar: !fetchedEligibility.canRegisterMuallimahTikrar && Boolean(fetchedEligibility.canAccessMuallimahPortal),
+          }));
+        }
+      } else {
+        setEligibilityLoaded(true);
+      }
 
       if (profile) {
         setProfileExists(true);
@@ -620,6 +657,7 @@ function MuallimahRegistrationContent() {
           preferred_max_thalibah: akad.preferred_max_thalibah,
           class_tikrar,
           class_pratikrar,
+          class_halaqah_muallimah_tikrar: Boolean((akad.class_type || '').includes('halaqah_muallimah_tikrar')),
           schedule_tikrar_day,
           schedule_tikrar_time_start,
           schedule_tikrar_time_end,
@@ -771,8 +809,9 @@ function MuallimahRegistrationContent() {
     if (activeRequiredClasses.length > 0) {
       const selectedTikrar = metaTikrar.is_active && formData.class_tikrar;
       const selectedPratikrar = metaPratikrar.is_active && formData.class_pratikrar;
-      if (!selectedTikrar && !selectedPratikrar) {
-        newErrors.class_selection = 'Pilih minimal salah satu kelas yang ingin diampu (Tikrar atau Pra-Tikrar)';
+      const selectedHalaqahMuallimah = Boolean(formData.class_halaqah_muallimah_tikrar && eligibility?.canRegisterHalaqahMuallimahTikrar);
+      if (!selectedTikrar && !selectedPratikrar && !selectedHalaqahMuallimah) {
+        newErrors.class_selection = 'Pilih minimal salah satu kelas/halaqah yang tersedia untuk Ukhti';
       }
     }
 
@@ -894,21 +933,24 @@ function MuallimahRegistrationContent() {
   }
 
   const isAdmin = user?.roles?.includes('admin') || user?.roles?.includes('super_admin') || user?.role === 'admin';
-  const isExistingMuallimahRole = user?.roles?.includes('muallimah') || user?.role === 'muallimah';
-  if (!formSettings.muallimah && !isAdmin && !isExistingMuallimahRole && !isFormSubmitted && !hasExistingRegistration) {
+  const canAccessPortal = eligibilityLoaded
+    ? Boolean(eligibility?.canAccessMuallimahPortal || isAdmin)
+    : Boolean(isAdmin || user?.roles?.includes('muallimah') || user?.role === 'muallimah' || hasExistingRegistration);
+
+  if (eligibilityLoaded && !canAccessPortal) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-sm border border-gray-100 text-center space-y-4">
-          <div className="h-16 w-16 mx-auto rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <GraduationCap className="h-8 w-8" />
+          <div className="h-16 w-16 mx-auto rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
+            <Lock className="h-8 w-8" />
           </div>
-          <h2 className="text-xl font-black text-gray-900">Pendaftaran Mu&apos;allimah Ditutup</h2>
-          <p className="text-sm text-gray-600">
-            Formulir pendaftaran Mu&apos;allimah saat ini ditutup untuk umum. Jika Ukhti adalah Mu&apos;allimah terdaftar, silakan hubungi admin MTI.
+          <h2 className="text-xl font-black text-gray-900">Akses Khusus Internal MTI</h2>
+          <p className="text-sm text-gray-600 leading-relaxed">
+            Pendaftaran Mu&apos;allimah saat ini <strong>tertutup untuk umum/pihak luar</strong>. Pendaftaran Mu&apos;allimah Tikrar Tahfidz hanya terbuka bagi peserta yang tergabung dalam <strong>Grup Kader Mu&apos;allimah</strong> atau Mu&apos;allimah terdaftar MTI.
           </p>
           <div className="pt-2">
             <Button onClick={() => router.push('/pendaftaran')} className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl">
-              Lihat Program Lainnya
+              Kembali ke Halaman Pendaftaran
             </Button>
           </div>
         </div>
@@ -1341,22 +1383,65 @@ function MuallimahRegistrationContent() {
               <Label className="text-base font-bold text-gray-900 block mb-2">Program Kelas yang Ingin Diampu</Label>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 
-                {/* Checkbox Kelas Tikrar */}
+                {/* Checkbox Kelas Tikrar — Rule #4: Khusus Grup Kader Mu'allimah */}
                 {getQuestionMeta('class_tikrar').is_active && (
-                  <div className="flex items-start space-x-3 p-4 rounded-xl border border-gray-100 bg-gray-50/30 hover:bg-gray-50 transition-colors">
+                  <div className={`flex items-start space-x-3 p-4 rounded-xl border transition-colors ${eligibility && !eligibility.canRegisterMuallimahTikrar ? "border-gray-200 bg-gray-100/70 opacity-75" : "border-gray-100 bg-gray-50/30 hover:bg-gray-50"}`}>
                     <input 
                       type="checkbox"
                       id="class_tikrar"
-                      checked={formData.class_tikrar}
+                      checked={Boolean(formData.class_tikrar && (!eligibility || eligibility.canRegisterMuallimahTikrar))}
                       onChange={(e) => handleInputChange('class_tikrar', e.target.checked)}
-                      disabled={isFormSubmitted}
-                      className="mt-1 h-5 w-5 rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-pointer shrink-0 accent-green-600"
+                      disabled={isFormSubmitted || Boolean(eligibility && !eligibility.canRegisterMuallimahTikrar)}
+                      className="mt-1 h-5 w-5 rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-pointer shrink-0 accent-green-600 disabled:cursor-not-allowed"
                     />
                     <div className="space-y-1">
-                      <Label htmlFor="class_tikrar" className="text-sm font-bold text-gray-800 cursor-pointer">
-                        {getQuestionMeta('class_tikrar').label}
-                      </Label>
-                      <p className="text-xs text-gray-500">{getQuestionMeta('class_tikrar').description || "Kelas hafalan Al-Quran berulang (standard/ziyadah)."}</p>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Label htmlFor="class_tikrar" className="text-sm font-bold text-gray-800 cursor-pointer">
+                          {getQuestionMeta('class_tikrar').label}
+                        </Label>
+                        {eligibility?.isKaderMuallimah && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                            Grup Kader ✓
+                          </span>
+                        )}
+                        {eligibility && !eligibility.canRegisterMuallimahTikrar && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                            Khusus Grup Kader
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-500">
+                        {eligibility && !eligibility.canRegisterMuallimahTikrar
+                          ? "Terkunci: hanya terbuka bagi peserta yang terpilih masuk ke Grup Kader Mu'allimah MTI."
+                          : (getQuestionMeta('class_tikrar').description || "Kelas hafalan Al-Quran berulang (standard/ziyadah).")}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Checkbox Halaqah 'Mu'allimah Tikrar Tahfidz' — Rule #5: Khusus Mu'allimah Senior Non-Alumni */}
+                {eligibility?.canRegisterHalaqahMuallimahTikrar && (
+                  <div className="flex items-start space-x-3 p-4 rounded-xl border border-indigo-200 bg-indigo-50/40 hover:bg-indigo-50/70 transition-colors">
+                    <input
+                      type="checkbox"
+                      id="class_halaqah_muallimah_tikrar"
+                      checked={Boolean(formData.class_halaqah_muallimah_tikrar)}
+                      onChange={(e) => handleInputChange('class_halaqah_muallimah_tikrar', e.target.checked)}
+                      disabled={isFormSubmitted}
+                      className="mt-1 h-5 w-5 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0 accent-indigo-600"
+                    />
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Label htmlFor="class_halaqah_muallimah_tikrar" className="text-sm font-bold text-indigo-950 cursor-pointer">
+                          Halaqah &apos;Mu&apos;allimah Tikrar Tahfidz&apos;
+                        </Label>
+                        <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-bold">
+                          Eksklusif Non-Alumni
+                        </span>
+                      </div>
+                      <p className="text-xs text-indigo-800/80">
+                        Halaqah khusus Mu&apos;allimah senior terdaftar yang bukan Alumni MTI.
+                      </p>
                     </div>
                   </div>
                 )}
@@ -1464,29 +1549,65 @@ function MuallimahRegistrationContent() {
                   </div>
                 ) : (
                   <div className="space-y-2">
+                    {eligibility && eligibility.isAlumni && !eligibility.isAdmin && (
+                      <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900 space-y-1.5">
+                        <p className="font-bold flex items-center gap-1.5">
+                          <ShieldCheck className="h-4 w-4 text-amber-700 shrink-0" />
+                          Syarat Mengajar Juz bagi Alumni MTI (Aturan Berjenjang)
+                        </p>
+                        <p className="leading-relaxed">
+                          Untuk mengajar <strong>Juz X</strong>, Alumni harus sudah <strong>menuntaskan Juz X di MTI</strong> (bagian A+B atau lulus ujian tulis full 1 juz &ge; 80) <strong>atau</strong> sedang menjalani program di <strong>Juz lebih tinggi</strong> pada jalur tersebut (Juz 30 &rarr; Jalur Belakang 29&rarr;16 / Jalur Depan 1&rarr;15).
+                        </p>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          <span className="px-2 py-0.5 rounded bg-white border border-amber-200 font-semibold">
+                            Tuntas MTI: {eligibility.completedJuzs.length > 0 ? eligibility.completedJuzs.map(j => `Juz ${j}`).join(', ') : 'Belum ada'}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-white border border-amber-200 font-semibold">
+                            Sedang Berjalan: {eligibility.activeJuzs.length > 0 ? eligibility.activeJuzs.map(j => `Juz ${j}`).join(', ') : 'Belum ada'}
+                          </span>
+                        </div>
+                      </div>
+                    )}
                     <div className="grid grid-cols-5 sm:grid-cols-6 md:grid-cols-10 gap-2 p-3 border rounded-xl bg-white">
                       {availableJuzToTeach
                         .filter(juz => formData.memorized_juz.includes(juz.value))
                         .map(juz => {
                           const isChecked = formData.preferred_juz.includes(juz.value);
+                          const juzNum = parseInt(juz.value, 10);
+                          const juzRule = eligibility && !eligibility.isAdmin
+                            ? eligibility.teachingEligibilityByJuz?.[juzNum]
+                            : undefined;
+                          const isLocked = Boolean(juzRule && !juzRule.eligible);
                           return (
                             <label 
                               key={`pref-${juz.value}`} 
-                              className={`flex items-center justify-center p-2 rounded-lg cursor-pointer transition-all border text-sm font-bold ${isChecked ? 'bg-green-700 border-green-700 text-white shadow-sm' : 'bg-white border-gray-200 text-gray-600 hover:border-green-500 hover:text-green-700'}`}
+                              title={isLocked ? juzRule?.reason : `Pilih mengajar Juz ${juz.value}`}
+                              className={`flex items-center justify-center gap-1 p-2 rounded-lg transition-all border text-sm font-bold ${
+                                isLocked
+                                  ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed'
+                                  : isChecked
+                                  ? 'bg-green-700 border-green-700 text-white shadow-sm cursor-pointer'
+                                  : 'bg-white border-gray-200 text-gray-600 hover:border-green-500 hover:text-green-700 cursor-pointer'
+                              }`}
                             >
                               <input 
                                 type="checkbox"
-                                checked={isChecked}
+                                checked={isChecked && !isLocked}
                                 onChange={(e) => {
+                                  if (isLocked) {
+                                    toast.error(juzRule?.reason || `Belum memenuhi syarat mengajar Juz ${juz.value}`);
+                                    return;
+                                  }
                                   const checked = e.target.checked;
                                   const newJuz = checked 
                                     ? [...formData.preferred_juz, juz.value]
                                     : formData.preferred_juz.filter(v => v !== juz.value);
                                   handleInputChange('preferred_juz', newJuz);
                                 }}
-                                disabled={isFormSubmitted}
+                                disabled={isFormSubmitted || isLocked}
                                 className="hidden"
                               />
+                              {isLocked && <Lock className="w-3 h-3 shrink-0" />}
                               {juz.value}
                             </label>
                           );

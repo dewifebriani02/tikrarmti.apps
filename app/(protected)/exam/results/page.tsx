@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { FormattedQuestionText } from '@/components/exam/FormattedQuestionText';
+import { PostExamBatchDecisionCard } from '@/components/exam/PostExamBatchDecisionCard';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'react-hot-toast';
@@ -232,6 +233,16 @@ function ExamResultsContent() {
             </div>
           </div>
         </div>
+
+        {/* Rule #1 & #2: Post-Exam Alumni Batch Decision (immediately shown after final exam) */}
+        {source === 'final-exam' && (
+          <div className="mb-6">
+            <PostExamBatchDecisionCard
+              sourceBatchId={batchId || undefined}
+              examAttemptId={result.attempt.id}
+            />
+          </div>
+        )}
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">

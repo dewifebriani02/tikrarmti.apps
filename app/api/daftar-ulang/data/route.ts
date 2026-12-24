@@ -1,7 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { ApiResponses } from '@/lib/api-responses'
 import { formatDateIndo, isWibDateStarted } from '@/lib/utils/date-helpers'
+import { isMuallimahTikrarHalaqahName } from '@/lib/juz-progression'
+import { evaluateUserMtiEligibility } from '@/lib/juz-progression-server'
 
 
 export async function GET(request: NextRequest) {
@@ -85,6 +87,8 @@ export async function GET(request: NextRequest) {
 
     batchId = registration.batch_id
 
+    const mtiEligibility = await evaluateUserMtiEligibility(user.id, batchId)
+
     // Ambil Halaqah yang sesuai
     const { data: rawHalaqah, error: halaqahError } = await supabase
       .from('halaqah')
@@ -133,7 +137,6 @@ export async function GET(request: NextRequest) {
         }
       } catch (err) {
         console.error('Error fetching quota, falling back to raw halaqah:', err)
-        // Ensure program_class_type is set even if quota fetch fails
         halaqahWithQuotas = rawHalaqah.map(h => ({
           ...h,
           program_class_type: Array.isArray(h.programs) ? h.programs[0]?.class_type : (h.programs as any)?.class_type,
@@ -142,26 +145,33 @@ export async function GET(request: NextRequest) {
         }))
       }
       
-      halaqahData = halaqahWithQuotas.filter((h: any) => {
-        if (!finalJuz || finalJuz === 'N/A') return true
-        
-        if (h.muallimah_preferred_juz || h.preferred_juz) {
-          const pref = h.muallimah_preferred_juz || h.preferred_juz
-          const preferredJuzs = pref.split(',').map((j: string) => j.trim().toUpperCase())
-          
-          if (preferredJuzs.includes(finalJuz)) return true
-          
-          // Match base juz (e.g. "30A" matches "30")
-          const baseJuzMatch = finalJuz.match(/^(\d+)/)
-          if (baseJuzMatch) {
-            const baseJuz = baseJuzMatch[1]
-            if (preferredJuzs.includes(baseJuz)) return true
+      halaqahData = halaqahWithQuotas
+        // Rule #5: Halaqah 'Mu'allimah Tikrar Tahfidz' ONLY visible to registered Mu'allimah who are NOT Alumni (or Admin)
+        .filter((h: any) => {
+          if (isMuallimahTikrarHalaqahName(h.name)) {
+            return mtiEligibility.canRegisterHalaqahMuallimahTikrar
           }
+          return true
+        })
+        .filter((h: any) => {
+          if (!finalJuz || finalJuz === 'N/A') return true
           
-          return false
-        }
-        return true
-      })
+          if (h.muallimah_preferred_juz || h.preferred_juz) {
+            const pref = h.muallimah_preferred_juz || h.preferred_juz
+            const preferredJuzs = pref.split(',').map((j: string) => j.trim().toUpperCase())
+            
+            if (preferredJuzs.includes(finalJuz)) return true
+            
+            const baseJuzMatch = finalJuz.match(/^(\d+)/)
+            if (baseJuzMatch) {
+              const baseJuz = baseJuzMatch[1]
+              if (preferredJuzs.includes(baseJuz)) return true
+            }
+            
+            return false
+          }
+          return true
+        })
     }
 
     return ApiResponses.success({

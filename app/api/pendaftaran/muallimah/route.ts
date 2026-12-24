@@ -7,6 +7,7 @@ import {
   getRegistrationEditHistory,
   resolveBatchEditPhase,
 } from '@/lib/pendaftaran/edit-history';
+import { evaluateUserMtiEligibility } from '@/lib/juz-progression-server';
 
 export async function GET(request: NextRequest) {
   try {
@@ -38,13 +39,14 @@ export async function GET(request: NextRequest) {
     const targetBatchId = batchId || akad?.batch_id || profile?.batch_id || null;
     const entityId = akad?.id || profile?.id || null;
 
-    const [editPhase, history] = await Promise.all([
+    const [editPhase, history, eligibility] = await Promise.all([
       resolveBatchEditPhase({
         userId: auth.userId,
         batchId: targetBatchId,
         isMuallimah: true,
       }),
       entityId ? getRegistrationEditHistory('muallimah', entityId) : Promise.resolve([]),
+      evaluateUserMtiEligibility(auth.userId, targetBatchId),
     ]);
 
     return ApiResponses.success({
@@ -52,6 +54,7 @@ export async function GET(request: NextRequest) {
       akad: akad || null,
       editPhase,
       history,
+      eligibility,
     });
   } catch (error: any) {
     console.error('[API /api/pendaftaran/muallimah GET] Error:', error);

@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
+import { queryOne } from '@/lib/db';
 import { formatProperName } from '@/lib/utils/proper-name';
 import { revalidatePath } from 'next/cache';
 import {
@@ -10,11 +11,15 @@ import {
 } from '@/lib/pendaftaran/edit-history';
 import { ensureCalonThalibahIfUnapproved } from '@/lib/thalibah-role-guard';
 import { getInfaqPresetsFromOptions, validateInfaqAmount } from '@/lib/infaq-options';
-import { DEFAULT_FORM_PUBLICATION_SETTINGS } from '@/lib/form-settings';
 import {
   evaluateUserAlumniAccess,
   isBatchRegistrationOpenForPublic,
 } from '@/lib/pendaftaran/alumni-access';
+import { parseJuzCode } from '@/lib/juz-progression';
+import {
+  ensureMtiFeatureSchema,
+  evaluateUserMtiEligibility,
+} from '@/lib/juz-progression-server';
 
 const TIKRAR_FIELD_LABELS: Record<string, string> = {
   chosen_juz: 'Pilihan Juz',
@@ -88,6 +93,29 @@ export async function submitTikrarRegistrationImpl(
 
     if (!batch?.id) {
       return { success: false, statusCode: 400, error: 'Batch pendaftaran aktif tidak ditemukan.' };
+    }
+
+    // Ensure new MTI feature columns/tables exist & evaluate eligibility (#1, #2, #6)
+    await ensureMtiFeatureSchema();
+    const [eligibility, decisionRow] = await Promise.all([
+      evaluateUserMtiEligibility(authUser.id, batch.id),
+      queryOne<{ decision: 'lanjut' | 'cuti' }>(
+        `SELECT decision
+         FROM alumni_batch_decisions
+         WHERE user_id = $1 AND target_batch_id = $2
+         LIMIT 1`,
+        [authUser.id, batch.id]
+      ),
+    ]);
+
+    // Rule #6: Alumni who haven't completed Juz 30 in MTI may ONLY pick Pra-Tikrar unless Admin overrides
+    if (eligibility.mustChoosePraTikrar && !isEditMode) {
+      return {
+        success: false,
+        statusCode: 403,
+        error:
+          'Afwan Ukhti, Alumni yang belum menyelesaikan Juz 30 di MTI hanya diperkenankan memilih program Pra-Tikrar, kecuali mendapat izin/override dari Admin.',
+      };
     }
 
     // 2. Fetch program associated with this batch
@@ -171,6 +199,9 @@ export async function submitTikrarRegistrationImpl(
       normalizedInfaqAmount = infaqCheck.normalized;
     }
 
+    // Rule #1 & #2: record whether alumni chose "lanjut" directly after finishing exam
+    const alumniPostExamLanjut = Boolean(decisionRow?.decision === 'lanjut');
+
     const submitData: Record<string, any> = {
       user_id: authUser.id,
       batch_id: batch.id,
@@ -203,6 +234,7 @@ export async function submitTikrarRegistrationImpl(
       time_commitment: formData.time_commitment,
       understands_program: formData.understands_program,
       questions: formData.questions || null,
+      alumni_post_exam_lanjut: alumniPostExamLanjut,
       ...(isEditMode
         ? {}
         : {
@@ -437,6 +469,15 @@ export async function submitPraTikrarRegistrationImpl(
       return { success: false, statusCode: 400, error: 'Batch pendaftaran aktif tidak ditemukan.' };
     }
 
+    await ensureMtiFeatureSchema();
+    const decisionRow = await queryOne<{ decision: 'lanjut' | 'cuti' }>(
+      `SELECT decision
+       FROM alumni_batch_decisions
+       WHERE user_id = $1 AND target_batch_id = $2
+       LIMIT 1`,
+      [authUser.id, batch.id]
+    );
+
     let program: { id: string } | null = null;
     const { data: openProgram } = await supabase
       .from('programs')
@@ -515,6 +556,7 @@ export async function submitPraTikrarRegistrationImpl(
       ...(formData.ready_for_team ? { ready_for_team: formData.ready_for_team } : {}),
       ...(formData.ready_for_team === 'infaq' ? { infaq_amount: praNormalizedInfaqAmount } : {}),
       questions: formData.questions || null,
+      alumni_post_exam_lanjut: Boolean(decisionRow?.decision === 'lanjut'),
       ...(isEditMode
         ? {}
         : {
@@ -679,54 +721,60 @@ export async function submitMuallimahRegistrationImpl(
       return { success: false, statusCode: 400, error: 'Batch ID tidak ditemukan' };
     }
 
-    // Enforce form publication gate: when Mu'allimah public registration is closed,
-    // only admins, existing muallimah role holders, or previously registered muallimah may submit/edit.
-    const { data: pubSettingRow } = await supabaseAdmin
-      .from('system_settings')
-      .select('value')
-      .eq('key', 'form_publication_settings')
-      .maybeSingle();
+    // Evaluate MTI Mu'allimah & Juz eligibility rules (#4, #5, #8, #9)
+    const eligibility = await evaluateUserMtiEligibility(authUser.id, batchId);
 
-    let isMuallimahPublished = DEFAULT_FORM_PUBLICATION_SETTINGS.muallimah;
-    if (pubSettingRow?.value) {
-      try {
-        const parsed = typeof pubSettingRow.value === 'string'
-          ? JSON.parse(pubSettingRow.value)
-          : pubSettingRow.value;
-        if (typeof parsed?.muallimah === 'boolean') {
-          isMuallimahPublished = parsed.muallimah;
-        }
-      } catch {
-        // fall back to default (false)
-      }
+    // Closed-portal rule: all Mu'allimah registration is closed to outsiders
+    if (!eligibility.canAccessMuallimahPortal) {
+      return {
+        success: false,
+        statusCode: 403,
+        error:
+          "Pendaftaran Mu'allimah tertutup untuk umum/pihak luar. Hanya anggota Grup Kader Mu'allimah atau Mu'allimah terdaftar MTI yang dapat mengakses pendaftaran ini.",
+      };
     }
 
-    if (!isMuallimahPublished) {
-      const [{ data: userRoleRow }, { data: existingProfileRow }, { data: existingAkadRow }] = await Promise.all([
-        supabaseAdmin.from('users').select('role, roles').eq('id', authUser.id).maybeSingle(),
-        supabaseAdmin.from('muallimah_registrations').select('id').eq('user_id', authUser.id).limit(1).maybeSingle(),
-        supabaseAdmin.from('muallimah_akads').select('id').eq('user_id', authUser.id).limit(1).maybeSingle(),
-      ]);
+    // Rule #4: Pendaftaran Mu'allimah Tikrar Tahfidz ONLY for Grup Kader Mu'allimah (or Admin)
+    if (formData.class_tikrar && !eligibility.canRegisterMuallimahTikrar) {
+      return {
+        success: false,
+        statusCode: 403,
+        error:
+          "Pendaftaran Mu'allimah Tikrar Tahfidz hanya terbuka bagi peserta yang tergabung dalam Grup Kader Mu'allimah MTI.",
+      };
+    }
 
-      const rolesList: string[] = Array.isArray(userRoleRow?.roles) ? userRoleRow.roles : [];
-      const primaryRole: string = userRoleRow?.role || '';
-      const isAllowed = Boolean(
-        rolesList.includes('admin') ||
-        rolesList.includes('super_admin') ||
-        rolesList.includes('muallimah') ||
-        primaryRole === 'admin' ||
-        primaryRole === 'super_admin' ||
-        primaryRole === 'muallimah' ||
-        existingProfileRow?.id ||
-        existingAkadRow?.id
-      );
+    // Rule #5: Halaqah 'Mu'allimah Tikrar Tahfidz' ONLY for registered senior Mu'allimah who are NOT Alumni (or Admin)
+    if (formData.class_halaqah_muallimah_tikrar && !eligibility.canRegisterHalaqahMuallimahTikrar) {
+      return {
+        success: false,
+        statusCode: 403,
+        error:
+          "Pendaftaran Halaqah 'Mu'allimah Tikrar Tahfidz' hanya muncul dan tersedia untuk Mu'allimah senior terdaftar yang bukan Alumni MTI.",
+      };
+    }
 
-      if (!isAllowed) {
-        return {
-          success: false,
-          statusCode: 403,
-          error: "Pendaftaran Mu'allimah saat ini ditutup untuk umum. Hubungi admin jika Ukhti adalah Mu'allimah terdaftar.",
-        };
+    // Rules #8 & #9: Alumni teaching Juz X must have completed Juz X in MTI OR be currently running a strictly higher Juz
+    if (formData.class_tikrar && !eligibility.isAdmin) {
+      const selectedJuzList: string[] = Array.isArray(formData.preferred_juz)
+        ? formData.preferred_juz
+        : typeof formData.preferred_juz === 'string' && formData.preferred_juz.trim()
+        ? formData.preferred_juz.split(',').map((s: string) => s.trim()).filter(Boolean)
+        : [];
+
+      for (const rawJuz of selectedJuzList) {
+        const parsed = parseJuzCode(rawJuz);
+        if (!parsed) continue;
+        const evalRes = eligibility.teachingEligibilityByJuz[parsed.juzNumber];
+        if (evalRes && !evalRes.eligible) {
+          return {
+            success: false,
+            statusCode: 403,
+            error:
+              evalRes.reason ||
+              `Ukhti belum memenuhi syarat mengajar Juz ${parsed.juzNumber} di MTI.`,
+          };
+        }
       }
     }
 
@@ -763,9 +811,20 @@ export async function submitMuallimahRegistrationImpl(
       }
     }
 
+    if (formData.class_halaqah_muallimah_tikrar) {
+      preferredScheduleObj.halaqah_muallimah_tikrar = {
+        day: formData.schedule_halaqah_muallimah_day || formData.schedule_tikrar_day || '',
+        time_start: formData.schedule_halaqah_muallimah_time_start || formData.schedule_tikrar_time_start || '',
+        time_end: formData.schedule_halaqah_muallimah_time_end || formData.schedule_tikrar_time_end || '',
+      };
+    }
+
     const classTypesSelected: string[] = [];
     if (formData.class_tikrar) classTypesSelected.push('tikrar_tahfidz');
     if (formData.class_pratikrar) classTypesSelected.push('pra_tahfidz');
+    if (formData.class_halaqah_muallimah_tikrar) {
+      classTypesSelected.push('halaqah_muallimah_tikrar');
+    }
 
     const profileData: any = {
       user_id: authUser.id,
@@ -828,7 +887,7 @@ export async function submitMuallimahRegistrationImpl(
       batch_id: batchId,
       preferred_juz: formData.class_tikrar ? (Array.isArray(formData.preferred_juz) ? formData.preferred_juz.join(', ') : (formData.preferred_juz || null)) : null,
       preferred_pratikrar_methods: formData.class_pratikrar ? (Array.isArray(formData.preferred_pratikrar_methods) ? formData.preferred_pratikrar_methods.join(', ') : (formData.preferred_pratikrar_methods || null)) : null,
-      class_type: classTypesSelected.join(', ') || 'tikrar_tahfidz',
+      class_type: classTypesSelected.join(', ') || 'pra_tahfidz',
       paid_class_scheme: existingAkad?.paid_class_scheme || 'none',
       preferred_max_thalibah: formData.preferred_max_thalibah || 10,
       preferred_schedule: JSON.stringify(preferredScheduleObj),

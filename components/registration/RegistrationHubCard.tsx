@@ -12,7 +12,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Crown,
-  Edit3
+  Edit3,
+  Lock,
 } from 'lucide-react';
 import { useRegistrationBatch } from '@/hooks/useBatches';
 import { useAuth } from '@/hooks/useAuth';
@@ -22,6 +23,7 @@ import { useAlumniRegistrationAccess } from '@/hooks/useAlumniRegistrationAccess
 import { canManagePaidClasses } from '@/lib/roles';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { PostExamBatchDecisionCard } from '@/components/exam/PostExamBatchDecisionCard';
 
 interface RegistrationHubCardProps {
   className?: string;
@@ -29,6 +31,18 @@ interface RegistrationHubCardProps {
   alwaysShow?: boolean;
   showMusyrifah?: boolean;
   showPraTikrar?: boolean;
+}
+
+interface MtiEligibilitySummary {
+  isAdmin: boolean;
+  isAlumni: boolean;
+  isRegisteredMuallimahRole: boolean;
+  isKaderMuallimah: boolean;
+  hasCompletedJuz30: boolean;
+  mustChoosePraTikrar: boolean;
+  canRegisterMuallimahTikrar: boolean;
+  canRegisterHalaqahMuallimahTikrar: boolean;
+  canAccessMuallimahPortal: boolean;
 }
 
 export function RegistrationHubCard({
@@ -46,20 +60,20 @@ export function RegistrationHubCard({
 
   const [isRegisteredMuallimah, setIsRegisteredMuallimah] = useState(false);
   const [isRegisteredMusyrifah, setIsRegisteredMusyrifah] = useState(false);
+  const [mtiEligibility, setMtiEligibility] = useState<MtiEligibilitySummary | null>(null);
 
   const userRoles = user?.roles?.length
     ? user.roles
     : user?.primaryRole
     ? [user.primaryRole]
     : [];
+  const isAdmin = userRoles.includes('admin') || userRoles.includes('super_admin');
   const canOpenPaidClasses = canManagePaidClasses(userRoles);
 
   // Dynamic publication status from switchboard, with prop override capability if passed
   const isPraTikrarActive = typeof showPraTikrar === 'boolean' ? showPraTikrar : Boolean(formSettings.pra_tikrar);
   const isMusyrifahActive = typeof showMusyrifah === 'boolean' ? showMusyrifah : Boolean(formSettings.musyrifah);
   const isTikrarActive = Boolean(formSettings.tikrar_tahfidz);
-  const isMuallimahActive = Boolean(formSettings.muallimah);
-  const isMuallimahRole = userRoles.includes('muallimah') || userRoles.includes('admin') || userRoles.includes('super_admin');
   const isKelasBerbayarActive = Boolean(formSettings.kelas_berbayar);
 
   // Check registration period
@@ -95,9 +109,16 @@ export function RegistrationHubCard({
   const isAlumniSpecialWindowOpen = Boolean(!isRegistrationOpen && alumniAccess?.isAllowedByAlumniWindow);
   const isEffectivelyOpenForUser = isRegistrationOpen || isAlumniSpecialWindowOpen;
 
-  const canRegisterTikrar = isEffectivelyOpenForUser && isTikrarActive;
-  const canRegisterPraTikrar = isRegistrationOpen && isPraTikrarActive;
-  const canRegisterMuallimah = isRegistrationOpen && isMuallimahActive;
+  // Rule #6: Alumni who haven't completed Juz 30 in MTI may ONLY choose Pra-Tikrar unless Admin overrides
+  const mustChoosePraTikrar = Boolean(mtiEligibility?.mustChoosePraTikrar && !isAdmin);
+
+  const canRegisterTikrar = isEffectivelyOpenForUser && isTikrarActive && !mustChoosePraTikrar;
+  const canRegisterPraTikrar = isEffectivelyOpenForUser && (isPraTikrarActive || mustChoosePraTikrar);
+  // Rules #4 & #5: Mu'allimah registration is closed to outsiders; only Grup Kader Mu'allimah / registered Mu'allimah / Admin
+  const canAccessMuallimahPortal = Boolean(
+    mtiEligibility?.canAccessMuallimahPortal || isAdmin || isRegisteredMuallimah
+  );
+  const canRegisterMuallimah = isRegistrationOpen && canAccessMuallimahPortal;
   const canRegisterMusyrifah = isRegistrationOpen && isMusyrifahActive;
 
   // Days remaining calculation
@@ -147,32 +168,46 @@ export function RegistrationHubCard({
     );
   }, [registrationBatch?.id, registrations]);
 
-  // Check muallimah & musyrifah registrations via secure server endpoint
+  // Fetch role status + MTI eligibility summary
   useEffect(() => {
     if (!user?.id || !registrationBatch?.id) {
       setIsRegisteredMuallimah(false);
       setIsRegisteredMusyrifah(false);
+      setMtiEligibility(null);
       return;
     }
 
     let isMounted = true;
 
-    async function checkRoleRegistrations() {
+    async function loadRegistrationEligibility() {
       try {
-        const res = await fetch(`/api/pendaftaran/roles-status?batch_id=${registrationBatch!.id}`);
-        if (res.ok) {
-          const json = await res.json();
+        const [rolesRes, eligRes] = await Promise.all([
+          fetch(`/api/pendaftaran/roles-status?batch_id=${registrationBatch!.id}`),
+          fetch(`/api/pendaftaran/eligibility-summary?batch_id=${registrationBatch!.id}`, {
+            cache: 'no-store',
+          }),
+        ]);
+
+        if (rolesRes.ok) {
+          const json = await rolesRes.json();
           if (isMounted && json?.data) {
             setIsRegisteredMuallimah(Boolean(json.data.isRegisteredMuallimah));
             setIsRegisteredMusyrifah(Boolean(json.data.isRegisteredMusyrifah));
           }
         }
+
+        if (eligRes.ok) {
+          const eligJson = await eligRes.json();
+          if (isMounted && eligJson?.data?.eligibility) {
+            setMtiEligibility(eligJson.data.eligibility);
+          }
+        }
       } catch (err) {
-        console.error('Error checking role registrations:', err);
+        console.error('Error checking registration eligibility:', err);
       }
     }
 
-    checkRoleRegistrations();
+    loadRegistrationEligibility();
 
     return () => {
       isMounted = false;
@@ -187,7 +222,10 @@ export function RegistrationHubCard({
   const batchId = registrationBatch.id;
 
   return (
-    <div className={`mb-6 sm:mb-8 ${className}`}>
+    <div className={`mb-6 sm:mb-8 space-y-4 ${className}`}>
+      {/* Rule #1 & #2: Allow alumni who completed final exam to view/switch Cuti ↔ Lanjut during registration */}
+      <PostExamBatchDecisionCard targetBatchId={batchId} compact />
+
       <Card className="rounded-2xl sm:rounded-[2.5rem] border-none shadow-xl sm:shadow-2xl shadow-emerald-950/15 overflow-hidden bg-white ring-1 ring-emerald-900/10">
         <CardContent className="p-0">
 
@@ -220,7 +258,7 @@ export function RegistrationHubCard({
 
                 {showTitle && (
                   <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight leading-tight">
-                    Pintu Khidmat & Belajar <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-emerald-200">Al-Qur&apos;an</span>
+                    Pintu Khidmat &amp; Belajar <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-emerald-200">Al-Qur&apos;an</span>
                   </h2>
                 )}
 
@@ -278,7 +316,11 @@ export function RegistrationHubCard({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
 
               {/* 1. Tikrar Tahfidz */}
-              <div className="bg-white border-2 border-amber-200/80 hover:border-amber-400 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group">
+              <div className={`bg-white border-2 rounded-2xl p-5 sm:p-6 shadow-sm transition-all duration-200 flex flex-col justify-between group ${
+                mustChoosePraTikrar && !hasRegisteredTikrar
+                  ? 'border-gray-200 opacity-85'
+                  : 'border-amber-200/80 hover:border-amber-400 hover:shadow-md'
+              }`}>
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="w-11 h-11 bg-amber-100 rounded-xl flex items-center justify-center text-amber-700 shadow-inner group-hover:scale-105 transition-transform shrink-0">
@@ -302,6 +344,15 @@ export function RegistrationHubCard({
                       Hafalan Al-Qur&apos;an intensif metode 40x pengulangan (Juz 1, 2, 27, 28, 29, 30) dengan sistem pasangan setoran.
                     </p>
                   </div>
+
+                  {mustChoosePraTikrar && !hasRegisteredTikrar && (
+                    <div className="p-3 rounded-xl bg-fuchsia-50 border border-fuchsia-200 text-[11px] text-fuchsia-900 leading-relaxed flex items-start gap-2">
+                      <Lock className="w-3.5 h-3.5 text-fuchsia-600 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Khusus Alumni Tuntas Juz 30 MTI:</strong> Karena Juz 30 di MTI belum tuntas, silakan pilih program <strong>Pra-Tikrar</strong> (kecuali ada izin/override Admin).
+                      </span>
+                    </div>
+                  )}
 
                   <div className="text-[11px] font-medium text-gray-500 pt-2 border-t border-gray-100 flex flex-wrap gap-x-3 gap-y-1">
                     <span>⏱ Durasi: <strong className="text-gray-700">13 Pekan</strong></span>
@@ -331,6 +382,14 @@ export function RegistrationHubCard({
                         </Button>
                       </Link>
                     </div>
+                  ) : mustChoosePraTikrar ? (
+                    <Button
+                      disabled
+                      className="w-full bg-gray-100 text-gray-500 font-bold py-2.5 rounded-xl cursor-not-allowed flex items-center justify-center gap-1.5"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      Diarahkan ke Pra-Tikrar
+                    </Button>
                   ) : canRegisterTikrar ? (
                     <Link href={`/pendaftaran/tikrar-tahfidz?batchId=${batchId}`} className="block">
                       <Button className="w-full bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-700 hover:from-amber-700 hover:via-yellow-700 hover:to-amber-800 text-white font-bold py-2.5 rounded-xl shadow-md shadow-amber-900/10 hover:shadow-lg transition-all flex items-center justify-center gap-1.5">
@@ -350,7 +409,7 @@ export function RegistrationHubCard({
               </div>
 
               {/* 2. Pra-Tikrar */}
-              {(isPraTikrarActive || hasRegisteredPraTikrar) && (
+              {(isPraTikrarActive || hasRegisteredPraTikrar || mustChoosePraTikrar) && (
                 <div className="bg-white border-2 border-fuchsia-200/80 hover:border-fuchsia-400 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
@@ -362,7 +421,7 @@ export function RegistrationHubCard({
                           Thalibah
                         </span>
                         <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200">
-                          Tahsin Dasar
+                          {mustChoosePraTikrar ? 'Direkomendasikan' : 'Tahsin Dasar'}
                         </span>
                       </div>
                     </div>
@@ -428,8 +487,8 @@ export function RegistrationHubCard({
                 </div>
               )}
 
-              {/* 3. Mu'allimah (hanya tampil jika dipublikasikan atau pengguna sudah Mu'allimah/terdaftar) */}
-              {(isMuallimahActive || isRegisteredMuallimah || isMuallimahRole) && (
+              {/* 3. Mu'allimah — Rules #4 & #5: Tertutup untuk pihak luar; hanya tampil untuk Grup Kader / Mu'allimah terdaftar / Admin */}
+              {canAccessMuallimahPortal && (
               <div className="bg-white border-2 border-emerald-200/80 hover:border-emerald-400 rounded-2xl p-5 sm:p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -437,11 +496,18 @@ export function RegistrationHubCard({
                       <GraduationCap className="w-6 h-6" />
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
-                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-teal-100/80 text-teal-800">
-                        Tim Pengajar
-                      </span>
+                      {mtiEligibility?.isKaderMuallimah && (
+                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-emerald-600 text-white">
+                          Grup Kader
+                        </span>
+                      )}
+                      {mtiEligibility?.canRegisterHalaqahMuallimahTikrar && !mtiEligibility.isAdmin && (
+                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800">
+                          Senior Non-Alumni
+                        </span>
+                      )}
                       <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        Khadimat Pengajar
+                        Internal MTI
                       </span>
                     </div>
                   </div>
@@ -451,7 +517,7 @@ export function RegistrationHubCard({
                       Mu&apos;allimah (Guru Penguji)
                     </h3>
                     <p className="text-xs sm:text-sm text-gray-600 mt-1 leading-relaxed">
-                      Khusus calon pengajar untuk menyimak setoran, menguji pekanan, dan mentashih bacaan thalibah.
+                      Khusus internal MTI (Grup Kader Mu&apos;allimah &amp; Mu&apos;allimah terdaftar) untuk menyimak setoran, menguji pekanan, dan mentashih bacaan thalibah.
                     </p>
                   </div>
 
@@ -493,7 +559,7 @@ export function RegistrationHubCard({
                       disabled
                       className="w-full bg-gray-100 text-gray-500 font-bold py-2.5 rounded-xl cursor-not-allowed flex items-center justify-center gap-1.5"
                     >
-                      {!isMuallimahActive ? 'Pendaftaran Belum Dibuka' : 'Pendaftaran Ditutup'}
+                      Pendaftaran Ditutup
                     </Button>
                   )}
                 </div>

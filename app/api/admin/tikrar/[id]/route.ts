@@ -5,6 +5,7 @@ import { requireAdmin, requireSuperAdmin } from '@/lib/rbac';
 import { transaction } from '@/lib/db';
 import { deleteDaftarUlangSubmissions } from '@/lib/daftar-ulang-cleanup';
 import { upgradeRegistrationsUsersToThalibah } from '@/lib/thalibah-role-guard';
+import { ensureMtiFeatureSchema } from '@/lib/juz-progression-server';
 
 const supabaseAdmin = createSupabaseAdmin();
 
@@ -45,8 +46,9 @@ export async function GET(
       );
     }
 
+    await ensureMtiFeatureSchema();
+
     // Fetch single tikrar application with all details using admin client
-    // Step 1: Get the basic application data first
     let { data: appData, error: appError } = await supabaseAdmin
       .from('pendaftaran_tikrar_tahfidz')
       .select('*')
@@ -64,14 +66,12 @@ export async function GET(
       );
     }
 
-    // Step 2: Fetch related data separately if needed
     const data: any = { ...appData };
 
-    // Get user data if user_id exists
     if (appData.user_id) {
       const { data: userData, error: userError } = await supabaseAdmin
         .from('users')
-        .select('id, full_name, email, tanggal_lahir, whatsapp, telegram, alamat, kota, provinsi, zona_waktu')
+        .select('id, full_name, email, tanggal_lahir, whatsapp, telegram, alamat, kota, provinsi, zona_waktu, is_kader_muallimah, admin_allow_tikrar_without_juz30')
         .eq('id', appData.user_id)
         .single();
 
@@ -80,7 +80,6 @@ export async function GET(
       }
     }
 
-    // Get batch data if batch_id exists
     if (appData.batch_id) {
       const { data: batchData, error: batchError } = await supabaseAdmin
         .from('batches')
@@ -93,7 +92,6 @@ export async function GET(
       }
     }
 
-    // Get program data if program_id exists
     if (appData.program_id) {
       const { data: programData, error: programError } = await supabaseAdmin
         .from('programs')
@@ -106,7 +104,6 @@ export async function GET(
       }
     }
 
-    // Get approver data if approved_by exists
     if (appData.approved_by) {
       const { data: approverData, error: approverError } = await supabaseAdmin
         .from('users')
@@ -119,7 +116,6 @@ export async function GET(
       }
     }
 
-    
     return NextResponse.json({
       success: true,
       data: data
@@ -142,24 +138,26 @@ const EDITABLE_FIELDS = [
   'questions', 'understands_program', 'understands_commitment', 'time_commitment',
   'tried_simulation', 'no_negotiation', 'no_travel_plans', 'saved_contact', 'has_permission',
   'has_telegram', 'oral_total_score', 'written_quiz_score',
+  'admin_class_override', 'alumni_post_exam_lanjut', 'program_id',
 ] as const;
 const NUMERIC_FIELDS = new Set(['age', 'oral_total_score', 'written_quiz_score']);
-// Nullable columns where the edit form sends '' for "no value"
-const NULL_IF_EMPTY_FIELDS = new Set(['birth_date', 'ready_for_team', 'status', 'selection_status', 'infaq_amount']);
-// NOT NULL boolean columns (rendered as checkboxes)
+const NULL_IF_EMPTY_FIELDS = new Set([
+  'birth_date', 'ready_for_team', 'status', 'selection_status', 'infaq_amount',
+  'admin_class_override', 'program_id',
+]);
 const BOOLEAN_FIELDS = new Set([
   'understands_program', 'understands_commitment', 'time_commitment', 'tried_simulation',
   'no_negotiation', 'no_travel_plans', 'saved_contact', 'has_telegram',
+  'alumni_post_exam_lanjut',
 ]);
-// Mirrors the CHECK constraints on pendaftaran_tikrar_tahfidz
 const ENUM_FIELDS: Record<string, readonly (string | null)[]> = {
   status: ['pending', 'approved', 'rejected', 'withdrawn', null],
   selection_status: ['pending', 'selected', 'not_selected', 'waitlist', null],
   ready_for_team: ['ready', 'not_ready', 'considering', 'infaq', null],
   has_permission: ['yes', 'janda', ''],
+  admin_class_override: ['allow_tikrar', 'force_pra_tikrar', null],
 };
 
-/** Normalize one form value to what the column accepts. */
 function normalizeField(field: string, value: unknown): unknown {
   if (typeof value === 'string') {
     value = value.trim();
@@ -185,12 +183,10 @@ function normalizeField(field: string, value: unknown): unknown {
   }
   if (BOOLEAN_FIELDS.has(field)) return value === true || value === 'true';
   if (field === 'ready_for_team') {
-    // Map legacy or alternative values
     if (value === 'yes' || value === 'true') return 'ready';
     if (value === 'no' || value === 'false') return 'not_ready';
   }
   if (field === 'has_permission') {
-    // Older form versions rendered this varchar column as a checkbox or yes/no
     if (value === true || value === 'true' || value === 'yes') return 'yes';
     if (value === 'janda') return 'janda';
     if (value === false || value === null || value === undefined || value === 'false' || value === 'no' || value === '') return '';
@@ -209,6 +205,8 @@ export async function PATCH(
     const authError = await requireAdmin();
     if (authError) return authError;
 
+    await ensureMtiFeatureSchema();
+
     const { id } = await params;
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') {
@@ -219,8 +217,6 @@ export async function PATCH(
     for (const field of EDITABLE_FIELDS) {
       if (!(field in body)) continue;
       const rawValue = body[field];
-      // If status or selection_status is sent as empty string (or null/undefined when unselected),
-      // leave the field unchanged rather than wiping existing status or rejecting the edit.
       if ((field === 'status' || field === 'selection_status') && (rawValue === '' || rawValue === null || rawValue === undefined)) {
         continue;
       }
@@ -248,7 +244,6 @@ export async function PATCH(
       return NextResponse.json({ error: error?.message || 'Pendaftaran tidak ditemukan' }, { status: error ? 500 : 404 });
     }
 
-    // Pra-Tikrar (waitlist) skips Daftar Ulang -> auto-upgrade calon_thalibah to thalibah
     if (updateData.selection_status === 'waitlist') {
       await upgradeRegistrationsUsersToThalibah([id]);
     }
@@ -277,8 +272,6 @@ export async function DELETE(
       return NextResponse.json({ error: 'Pendaftaran tidak ditemukan' }, { status: 404 });
     }
 
-    // Submissions cascade-delete with the registration, but their halaqah roster rows do not:
-    // clean those up first, then delete the registration, all in one transaction.
     const deletedCount = await transaction(async (client) => {
       await deleteDaftarUlangSubmissions(client, { registrationId: id });
       const result = await client.query('DELETE FROM pendaftaran_tikrar_tahfidz WHERE id = $1', [id]);

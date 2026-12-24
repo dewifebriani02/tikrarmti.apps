@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { formatDateIndo, isWibDateStarted } from '@/lib/utils/date-helpers'
+import { isMuallimahTikrarHalaqahName } from '@/lib/juz-progression'
+import { evaluateUserMtiEligibility } from '@/lib/juz-progression-server'
 
 /**
  * GET /api/daftar-ulang/halaqah
@@ -105,12 +107,14 @@ export async function GET(request: NextRequest) {
     }
     // ===== END CHECK RE-ENROLLMENT DATE =====
 
+    // Rule #5 eligibility check for Halaqah 'Mu'allimah Tikrar Tahfidz'
+    const mtiEligibility = await evaluateUserMtiEligibility(user.id, registration.batch_id)
+
     // Use final juz placement directly from registration (without recalculation)
     const finalJuz = (registration.chosen_juz || '').toUpperCase()
 
     // Fetch user's existing daftar ulang submission if any
-    // For submitted or approved status, include related halaqah and partner data
-    const { data: existingSubmission, error: submissionError } = await supabase
+    const { data: existingSubmission } = await supabase
       .from('daftar_ulang_submissions')
       .select(`
         *,
@@ -139,14 +143,7 @@ export async function GET(request: NextRequest) {
       .eq('batch_id', registration.batch_id)
       .maybeSingle()
 
-    // Debug log to check existing submission data from DB
-    console.log('[API Daftar Ulang] Existing submission from DB:', existingSubmission)
-    console.log('[API Daftar Ulang] ujian_halaqah_obj:', existingSubmission?.ujian_halaqah_obj)
-    console.log('[API Daftar Ulang] tashih_halaqah_obj:', existingSubmission?.tashih_halaqah_obj)
-    console.log('[API Daftar Ulang] submissionError:', submissionError)
-
     // Call shared quota calculation API
-    // Pass user_id to exclude current user from count
     const quotaUrl = new URL('/api/shared/halaqah-quota', request.url)
     quotaUrl.searchParams.set('batch_id', registration.batch_id)
     quotaUrl.searchParams.set('user_id', user.id)
@@ -167,7 +164,7 @@ export async function GET(request: NextRequest) {
 
     const quotaData = await quotaResponse.json()
 
-    // Filter halaqah by thalibah's juz and filter out tashih_only classes
+    // Filter halaqah by thalibah's juz, Rule #5, and filter out tashih_only classes
     const processedHalaqah = (quotaData.data.halaqah || [])
       .map((h: any) => ({
         ...h,
@@ -180,33 +177,27 @@ export async function GET(request: NextRequest) {
           }
         }] : []
       }))
+      // Rule #5: Halaqah 'Mu'allimah Tikrar Tahfidz' ONLY visible to registered Mu'allimah who are NOT Alumni (or Admin)
+      .filter((h: any) => {
+        if (isMuallimahTikrarHalaqahName(h.name)) {
+          return mtiEligibility.canRegisterHalaqahMuallimahTikrar
+        }
+        return true
+      })
       .filter((h: any) => {
         if (!h.muallimah_preferred_juz) return true // Muallimah teaches all juz
 
-        // Use finalJuz (adjusted based on written quiz score) instead of chosen_juz
         const thalibahJuz = finalJuz
-
-        // Parse muallimah's preferred_juz (could be comma-separated like "30,29" or single "30")
         const muallimahJuzList = h.muallimah_preferred_juz.split(',').map((j: string) => j.trim())
 
-        // Check if there's a match
         return muallimahJuzList.some((muallimahJuz: string) => {
-          // Exact match
           if (muallimahJuz === thalibahJuz) return true
-
-          // Check base juz (e.g., "30" matches "30A", "30B", "30")
           if (thalibahJuz.startsWith(muallimahJuz)) return true
-
-          // Check if muallimah's juz starts with thalibah's juz (e.g., "30A" matches "30")
           if (muallimahJuz.startsWith(thalibahJuz)) return true
-
-          // Allow "Juz Campur" to match any thalibah's juz
           if (muallimahJuz.toLowerCase().includes('campur')) return true
-
           return false
         })
       })
-      // Filter out tashih_only classes from daftar ulang page
       .filter((h: any) => {
         if (registration.selection_status === 'waitlist') {
           return h.class_type === 'pra_tahfidz'

@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { query } from '@/lib/db';
-import { isAdmin, isStaff } from '@/lib/roles';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -15,7 +14,7 @@ export async function GET(request: Request) {
 
     // 1. Bypass staff / admin / muallimah / musyrifah
     const rawRoles = Array.isArray(authUser.roles) ? authUser.roles : [authUser.role].filter(Boolean);
-    const isExemptRole = rawRoles.some((r: string) => 
+    const isExemptRole = rawRoles.some((r: string) =>
       ['admin', 'super_admin', 'muallimah', 'musyrifah'].includes(r)
     );
 
@@ -26,6 +25,7 @@ export async function GET(request: Request) {
           is_required: false,
           reason: 'exempt_role',
           is_suspended: false,
+          should_show_popup: false,
         }
       });
     }
@@ -50,12 +50,14 @@ export async function GET(request: Request) {
           is_required: false,
           reason: 'no_active_registration',
           is_suspended: false,
+          should_show_popup: false,
         }
       });
     }
 
-    // Check if user chose 'donasi' (infaq)
-    const isDonasiChoice = du.pengabdian_choice && du.pengabdian_choice.toLowerCase().includes('donasi');
+    // Check if user chose 'donasi' / 'infaq' commitment
+    const choiceLower = String(du.pengabdian_choice || '').toLowerCase();
+    const isDonasiChoice = choiceLower.includes('donasi') || choiceLower.includes('infaq');
     if (!isDonasiChoice) {
       return NextResponse.json({
         success: true,
@@ -63,6 +65,7 @@ export async function GET(request: Request) {
           is_required: false,
           reason: 'pengabdian_route',
           is_suspended: false,
+          should_show_popup: false,
         }
       });
     }
@@ -75,6 +78,7 @@ export async function GET(request: Request) {
           is_required: false,
           reason: 'dispensation_granted',
           is_suspended: false,
+          should_show_popup: false,
         }
       });
     }
@@ -99,8 +103,10 @@ export async function GET(request: Request) {
     const nextMonthStr = String(nextMonth).padStart(2, '0');
     const startOfNextMonthIso = `${nextYear}-${nextMonthStr}-01T00:00:00+07:00`;
 
-    // 4. Query donation record for the current month
-    // Also include payments made up to 5 days before the month start (e.g. paid on 28th-31st for next month)
+    // 4. Query donation record for the current month.
+    // Uploading transfer proof (status = 'pending' with non-empty proof_url) IMMEDIATELY stops
+    // notifications without waiting for admin validation.
+    // Also include early payments made up to 5 days before the 1st of the month.
     const { rows: donationRows } = await query(
       `SELECT id, amount, status, proof_url, notes, created_at, updated_at
        FROM donations
@@ -109,7 +115,10 @@ export async function GET(request: Request) {
            (created_at >= ($2::timestamptz - interval '5 days') AND created_at < $3::timestamptz)
            OR (updated_at >= $2::timestamptz AND updated_at < $3::timestamptz)
          )
-         AND status IN ('approved', 'pending')
+         AND (
+           status = 'approved'
+           OR (status = 'pending' AND proof_url IS NOT NULL AND TRIM(proof_url) <> '')
+         )
        ORDER BY created_at DESC
        LIMIT 1`,
       [authUser.id, startOfMonthIso, startOfNextMonthIso]
@@ -118,7 +127,8 @@ export async function GET(request: Request) {
     const latestDonation = donationRows[0] || null;
     const hasPaid = !!latestDonation;
 
-    // 5. Determine Phase & Suspend Status
+    // 5. Determine Phase & Popup Status
+    // Popup triggers starting day 1 of every month on every app open until transfer proof is uploaded.
     let phase: 'paid' | 'reminder' | 'warning' | 'suspended' = 'paid';
     let isSuspended = false;
     let daysLeft = 0;
@@ -143,6 +153,8 @@ export async function GET(request: Request) {
       }
     }
 
+    const shouldShowPopup = !hasPaid && currentDay >= 1;
+
     return NextResponse.json({
       success: true,
       data: {
@@ -151,6 +163,7 @@ export async function GET(request: Request) {
         payment_status: latestDonation?.status || 'unpaid',
         phase,
         is_suspended: isSuspended,
+        should_show_popup: shouldShowPopup,
         current_day: currentDay,
         current_month: currentMonth,
         current_year: currentYear,

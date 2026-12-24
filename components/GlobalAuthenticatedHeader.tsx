@@ -18,6 +18,7 @@ import {
   Trash2,
   Globe,
   Search,
+  Calendar,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { usePersona } from '@/hooks/usePersona';
@@ -147,6 +148,7 @@ export default function GlobalAuthenticatedHeader({
 
     const routeTitles: { [key: string]: string } = {
       '/dashboard': 'Dasbor',
+      '/kalender': 'Kalender MTI',
       '/pendaftaran': 'Pendaftaran Program',
       '/jurnal-harian': 'Jurnal Harian',
       '/tashih': 'Tashih Bacaan',
@@ -162,6 +164,7 @@ export default function GlobalAuthenticatedHeader({
       '/donasi-dashboard': 'Donasi',
       '/lengkapi-profile': 'Edit Profil',
       '/pengaturan': 'Pengaturan',
+      '/admin/kalender': 'Kalender Kurikulum',
       '/admin/muallimah': 'Daftar Muallimah',
       '/admin/tikrar': 'Pendaftaran & Seleksi',
       '/admin/users': 'Manajemen Users',
@@ -208,6 +211,8 @@ export default function GlobalAuthenticatedHeader({
       } else if (pathname.includes('/musyrifah')) {
         breadcrumbs.push({ label: 'Musyrifah', href: '/pendaftaran/musyrifah' });
       }
+    } else if (pathname === '/kalender') {
+      breadcrumbs.push({ label: 'Kalender MTI', href: '/kalender' });
     } else if (pathname === '/jurnal-harian') {
       breadcrumbs.push({ label: 'Jurnal Harian', href: '/jurnal-harian' });
     } else if (pathname === '/tashih') {
@@ -236,7 +241,9 @@ export default function GlobalAuthenticatedHeader({
       breadcrumbs.push({ label: 'Admin', href: '/admin' });
       
       // Check sub-routes of /admin
-      if (pathname.includes('/muallimah')) {
+      if (pathname.includes('/kalender')) {
+        breadcrumbs.push({ label: 'Kalender Kurikulum', href: '/admin/kalender' });
+      } else if (pathname.includes('/muallimah')) {
         breadcrumbs.push({ label: 'Daftar Muallimah', href: '/admin/muallimah' });
       } else if (pathname.includes('/tikrar')) {
         breadcrumbs.push({ label: 'Pendaftaran & Seleksi', href: '/admin/tikrar' });
@@ -295,8 +302,8 @@ export default function GlobalAuthenticatedHeader({
 
   const quickLinks = [
     { href: '/dashboard', icon: Home, label: 'Dasbor' },
+    { href: '/kalender', icon: Calendar, label: 'Kalender' },
     { href: '/jurnal-harian', icon: Bell, label: 'Jurnal' },
-    { href: '/tashih', icon: Settings, label: 'Tashih' },
     { href: '/perjalanan-saya', icon: User, label: 'Progres' },
   ];
 
@@ -373,6 +380,22 @@ export default function GlobalAuthenticatedHeader({
               >
                 <Globe className="w-4 h-4 text-amber-700 shrink-0" />
                 <span>Landing Page</span>
+              </Link>
+            )}
+
+            {/* Quick Kalender Kurikulum Button */}
+            {isMounted && (
+              <Link
+                href="/kalender"
+                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg transition-colors shadow-sm whitespace-nowrap shrink-0 border ${
+                  pathname.startsWith('/kalender')
+                    ? 'bg-emerald-700 text-white border-emerald-700'
+                    : 'text-teal-800 bg-teal-50 hover:bg-teal-100 border-teal-300/80'
+                }`}
+                title="Kalender Kurikulum MTI"
+              >
+                <Calendar className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">Kalender</span>
               </Link>
             )}
 

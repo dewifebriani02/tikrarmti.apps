@@ -17,11 +17,14 @@ export const ADMIN_SEARCH_ITEMS: AdminSearchItem[] = [
 
   // Alur Pendaftaran
   { label: 'Daftar Muallimah', href: '/admin/muallimah', group: 'Alur Pendaftaran', description: 'Pendaftaran & akad muallimah', keywords: ['muallimah', 'pengajar', 'akad muallimah', 'kelas gratis', 'pra tikrar', 'metode'] },
+  { label: "Grup Kader Mu'allimah & Override Juz 30", href: '/admin/muallimah?tab=kader', group: 'Alur Pendaftaran', description: "Kelola checklist kader mu'allimah dan pengecualian syarat Juz 30", keywords: ['kader', 'kader muallimah', 'grup kader', 'override', 'juz 30', 'pra tikrar', 'akses muallimah'] },
   { label: 'Kelas Berbayar MTI', href: '/admin/muallimah?tab=paid_classes', group: 'Alur Pendaftaran', keywords: ['kelas berbayar', 'paid class', 'nuroniyah', 'tajwid', 'tibyan'] },
   { label: 'Pendaftaran & Seleksi', href: '/admin/tikrar', group: 'Alur Pendaftaran', description: 'Data pendaftar tikrar, seleksi, wawancara lisan', keywords: ['pendaftaran', 'seleksi', 'tikrar', 'calon thalibah', 'rekam suara', 'oral', 'approve', 'terima'] },
   { label: 'Daftar Ulang', href: '/admin/daftar-ulang', group: 'Alur Pendaftaran', description: 'Konfirmasi juz, akad, pilih halaqah', keywords: ['daftar ulang', 're-enrollment', 'akad', 'konfirmasi juz', 'ubah juz', 'pilih halaqah', 'pasangan'] },
 
   // Alur Pembelajaran
+  { label: 'Kalender Kurikulum MTI (Admin)', href: '/admin/kalender', group: 'Alur Pembelajaran', description: 'Generate 13 pekan kurikulum, hari libur, dan agenda MTI', keywords: ['kalender', 'kurikulum', '13 pekan', 'libur', 'agenda', 'jadwal akademik'] },
+  { label: 'Kalender MTI (Tampilan Peserta)', href: '/kalender', group: 'Alur Pembelajaran', description: 'Pratinjau kalender kurikulum yang dilihat thalibah & muallimah', keywords: ['kalender peserta', 'kalender mti', 'pekan berjalan', 'jadwal kurikulum'] },
   { label: 'Manajemen Halaqah', href: '/admin/halaqah', group: 'Alur Pembelajaran', keywords: ['halaqah', 'kelompok', 'mentor', 'musyrifah', 'anggota halaqah'] },
   { label: 'Manajemen Partner', href: '/admin/partner', group: 'Alur Pembelajaran', keywords: ['partner', 'pasangan belajar', 'pairing'] },
   { label: 'Jadwal Harian', href: '/admin/jadwal-harian', group: 'Alur Pembelajaran', keywords: ['jadwal', 'harian', 'zoom', 'kalender'] },

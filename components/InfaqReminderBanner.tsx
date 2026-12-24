@@ -2,22 +2,22 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { 
-  HeartHandshake, 
-  Clock, 
-  AlertTriangle, 
-  ArrowRight, 
+import {
+  HeartHandshake,
+  Clock,
+  AlertTriangle,
+  ArrowRight,
   X,
-  Sparkles
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export interface InfaqStatusData {
   is_required: boolean;
   has_paid: boolean;
-  payment_status: 'paid' | 'pending' | 'unpaid';
+  payment_status: 'paid' | 'pending' | 'unpaid' | 'approved';
   phase: 'paid' | 'reminder' | 'warning' | 'suspended';
   is_suspended: boolean;
+  should_show_popup?: boolean;
   current_day: number;
   current_month: number;
   current_year: number;
@@ -57,8 +57,8 @@ export function InfaqReminderBanner({ status }: InfaqReminderBannerProps) {
 
   return (
     <div className={`relative overflow-hidden rounded-2xl p-4 sm:p-5 border transition-all duration-300 shadow-sm mb-6 ${
-      isWarning 
-        ? 'bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border-amber-200 text-amber-950' 
+      isWarning
+        ? 'bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border-amber-200 text-amber-950'
         : 'bg-gradient-to-r from-emerald-50 via-teal-50 to-green-50 border-emerald-200 text-emerald-950'
     }`}>
       {/* Decorative Glow */}
@@ -69,8 +69,8 @@ export function InfaqReminderBanner({ status }: InfaqReminderBannerProps) {
       <div className="relative flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
           <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
-            isWarning 
-              ? 'bg-amber-500 text-white' 
+            isWarning
+              ? 'bg-amber-500 text-white'
               : 'bg-emerald-600 text-white'
           }`}>
             {isWarning ? <AlertTriangle className="w-5 h-5" /> : <HeartHandshake className="w-5 h-5" />}
@@ -81,8 +81,8 @@ export function InfaqReminderBanner({ status }: InfaqReminderBannerProps) {
               <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full ${
                 isSuspended
                   ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                  : isWarning 
-                  ? 'bg-amber-200/80 text-amber-900 border border-amber-300' 
+                  : isWarning
+                  ? 'bg-amber-200/80 text-amber-900 border border-amber-300'
                   : 'bg-emerald-200/80 text-emerald-900 border border-emerald-300'
               }`}>
                 {isSuspended ? 'Konfirmasi Infaq Terlewat' : isWarning ? 'Peringatan Batas Akhir' : 'Pengingat Infaq Bulanan'}
@@ -105,13 +105,13 @@ export function InfaqReminderBanner({ status }: InfaqReminderBannerProps) {
                 </span>
               ) : (
                 <span>
-                  Waktu pembayaran infaq bulanan telah dibuka (1–10 {status.month_name}).
+                  Waktu pembayaran akad infaq bulanan telah dibuka sejak tanggal 1 {status.month_name}.
                 </span>
               )}
             </p>
 
             <p className="text-xs text-gray-600 leading-relaxed max-w-2xl">
-              Komitmen infaq operasional: <strong>{formatIDR(status.commitment_amount)}</strong>. Mohon segera tunaikan dan unggah bukti transfer agar keberlangsungan program tetap terjaga.
+              Komitmen infaq operasional: <strong>{formatIDR(status.commitment_amount)}</strong>. Cukup unggah bukti transfer bulan ini untuk langsung menghentikan pengingat (tidak perlu menunggu validasi admin).
             </p>
           </div>
         </div>
@@ -129,7 +129,7 @@ export function InfaqReminderBanner({ status }: InfaqReminderBannerProps) {
             }`}
           >
             <Link href="/infaq-donasi">
-              <span>Konfirmasi Infaq</span>
+              <span>Upload Bukti Infaq</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </Button>

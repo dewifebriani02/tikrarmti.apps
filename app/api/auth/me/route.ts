@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { queryOne } from '@/lib/db';
 import { canAccessMurojaah40x } from '@/lib/murojaah-access';
 import { ensureWaContactColumn } from '@/lib/wa-contact';
+import { ensureMtiFeatureSchema } from '@/lib/juz-progression-server';
 
 export async function GET() {
   try {
@@ -19,11 +20,15 @@ export async function GET() {
       }, { status: 401 });
     }
 
-    await ensureWaContactColumn();
-    const [canAccessMurojaah, waContactRow] = await Promise.all([
+    await Promise.all([ensureWaContactColumn(), ensureMtiFeatureSchema()]);
+    const [canAccessMurojaah, extraFlagsRow] = await Promise.all([
       canAccessMurojaah40x(user),
-      queryOne<{ wa_contact_saved_at: string | null }>(
-        'SELECT wa_contact_saved_at FROM users WHERE id = $1',
+      queryOne<{
+        wa_contact_saved_at: string | null;
+        is_kader_muallimah: boolean | null;
+        admin_allow_tikrar_without_juz30: boolean | null;
+      }>(
+        'SELECT wa_contact_saved_at, is_kader_muallimah, admin_allow_tikrar_without_juz30 FROM users WHERE id = $1',
         [user.id]
       ),
     ]);
@@ -52,7 +57,9 @@ export async function GET() {
       alasan_daftar: user.alasan_daftar,
       student_id_number: user.student_id_number,
       current_juz: user.current_juz,
-      wa_contact_saved_at: waContactRow?.wa_contact_saved_at ?? null,
+      wa_contact_saved_at: extraFlagsRow?.wa_contact_saved_at ?? null,
+      is_kader_muallimah: Boolean(extraFlagsRow?.is_kader_muallimah),
+      admin_allow_tikrar_without_juz30: Boolean(extraFlagsRow?.admin_allow_tikrar_without_juz30),
     };
 
     return NextResponse.json({

@@ -23,6 +23,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePersona } from '@/hooks/usePersona';
 import { useActiveBatch } from '@/hooks/useBatches';
 import { FinalExamSelectionModal } from '@/components/dashboard/FinalExamSelectionModal';
+import { PostExamBatchDecisionCard } from '@/components/exam/PostExamBatchDecisionCard';
 import { cn } from '@/lib/utils';
 import { formatMuallimahName } from '@/lib/roles';
 import { formatDateIndo } from '@/lib/utils/date-helpers';
@@ -533,16 +534,21 @@ export default function UjianPage() {
 
             {/* Tombol Aksi Ujian Tulisan */}
             {isWrittenCompleted ? (
-              <Link href={resultsHref} className="block w-full">
-                <Button
-                  variant="outline"
-                  className="w-full border-emerald-200 text-emerald-800 hover:bg-emerald-50 font-bold py-3 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-all"
-                >
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Lihat Hasil Ujian Tulisan</span>
-                  <ChevronRight className="w-4 h-4" />
-                </Button>
-              </Link>
+              <>
+                <Link href={resultsHref} className="block w-full">
+                  <Button
+                    variant="outline"
+                    className="w-full border-emerald-200 text-emerald-800 hover:bg-emerald-50 font-bold py-3 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition-all"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <span>Lihat Hasil Ujian Tulisan</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </Button>
+                </Link>
+                <div className="pt-3">
+                  <PostExamBatchDecisionCard sourceBatchId={activeBatch?.id} />
+                </div>
+              </>
             ) : isExamOpen && !isExamEnded ? (
               <Link href={startExamHref} className="block w-full">
                 <Button

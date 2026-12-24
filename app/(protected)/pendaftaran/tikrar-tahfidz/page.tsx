@@ -552,6 +552,29 @@ export default function ThalibahBatch2Page() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'success_update' | 'error'>('idle')
+  const [mustChoosePraTikrar, setMustChoosePraTikrar] = useState(false)
+  const [juz30CheckDone, setJuz30CheckDone] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    async function checkJuz30Gate() {
+      if (!user) return
+      try {
+        const qs = activeBatchData?.id ? `?batch_id=${encodeURIComponent(activeBatchData.id)}` : ''
+        const res = await fetch(`/api/pendaftaran/eligibility-summary${qs}`, { cache: 'no-store' })
+        const json = await res.json().catch(() => null)
+        if (active && res.ok && json?.data?.eligibility) {
+          setMustChoosePraTikrar(Boolean(json.data.eligibility.mustChoosePraTikrar))
+        }
+      } catch (e) {
+        console.error('Error checking Juz 30 alumni gate:', e)
+      } finally {
+        if (active) setJuz30CheckDone(true)
+      }
+    }
+    checkJuz30Gate()
+    return () => { active = false }
+  }, [user, activeBatchData?.id])
 
   // Check if user is an alumnus and has not filled in their testimonial
   useEffect(() => {
@@ -1980,6 +2003,32 @@ export default function ThalibahBatch2Page() {
 
 
   const isAdmin = user?.roles?.includes('admin') || user?.role === 'admin'
+  if (juz30CheckDone && mustChoosePraTikrar && !isAdmin && !tikrarRegistration) {
+    const praUrl = activeBatchData?.id
+      ? `/pendaftaran/pra-tikrar?batchId=${activeBatchData.id}`
+      : '/pendaftaran/pra-tikrar'
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-fuchsia-50 via-purple-50 to-white py-8 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-sm border border-fuchsia-100 text-center space-y-4">
+          <div className="h-16 w-16 mx-auto rounded-full bg-fuchsia-50 text-fuchsia-700 flex items-center justify-center">
+            <Sparkles className="h-8 w-8" />
+          </div>
+          <h2 className="text-xl font-black text-gray-900">Diarahkan ke Program Pra-Tikrar</h2>
+          <p className="text-sm text-gray-600 leading-relaxed">
+            Afwan Ukhti, bagi <strong>Alumni MTI yang belum menyelesaikan Juz 30</strong> di MTI, pilihan program yang tersedia adalah <strong>Pra-Tikrar</strong> (kecuali mendapatkan izin/override khusus dari Admin).
+          </p>
+          <div className="pt-2 space-y-2">
+            <Button onClick={() => router.push(praUrl)} className="w-full bg-fuchsia-700 hover:bg-fuchsia-800 text-white font-bold rounded-xl">
+              Lanjut Daftar Pra-Tikrar
+            </Button>
+            <Button variant="outline" onClick={() => router.push('/pendaftaran')} className="w-full rounded-xl font-semibold">
+              Kembali ke Halaman Pendaftaran
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
   if (!settingsLoading && !formSettings.tikrar_tahfidz && !isAdmin && !tikrarRegistration) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-green-50 via-blue-50 to-purple-50 py-8 flex items-center justify-center p-4">

@@ -2,15 +2,17 @@
 
 import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import { 
-  Copy, 
-  Check, 
-  Upload, 
-  PhoneCall, 
-  ArrowRight, 
+import {
+  Copy,
+  Check,
+  Upload,
+  PhoneCall,
+  ArrowRight,
   ShieldAlert,
-  X,
-  BookOpen
+  HeartHandshake,
+  Clock,
+  BookOpen,
+  CheckCircle2,
 } from 'lucide-react';
 import {
   Dialog,
@@ -47,7 +49,10 @@ export function InfaqSuspendGuard({
 }: InfaqSuspendGuardProps) {
   const pathname = usePathname();
 
-  // Dialog open state
+  // In-memory dismissal for current app open ONLY (no localStorage/sessionStorage persistence).
+  // Re-opens automatically every time the user opens/reloads the application starting day 1
+  // until transfer proof for the current month is uploaded.
+  const [dismissedForThisOpen, setDismissedForThisOpen] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [copiedBank, setCopiedBank] = useState(false);
   const [amount, setAmount] = useState<string>('50000');
@@ -63,40 +68,35 @@ export function InfaqSuspendGuard({
     }
   }, [status?.commitment_amount]);
 
-  // Check if popup was dismissed in current session
+  const shouldTriggerPopup = Boolean(
+    status &&
+    status.is_required &&
+    !status.has_paid &&
+    (status.should_show_popup ?? (status.current_day >= 1))
+  );
+
+  // Show popup on app open starting day 1 whenever unpaid and not dismissed during this mount
   useEffect(() => {
-    if (!status || !status.is_required || !status.is_suspended || status.has_paid) {
+    if (!shouldTriggerPopup) {
       setIsOpen(false);
       return;
     }
 
-    const sessionKey = `mti_infaq_popup_dismissed_${status.month_name}_${status.current_year}`;
-    const isDismissed = typeof window !== 'undefined' ? sessionStorage.getItem(sessionKey) : null;
-    
-    // Don't auto-open on allowed routes
-    const isAllowedPath = 
+    // Do not block dedicated infaq upload page or admin/staff routes
+    const isExemptPath =
       pathname.startsWith('/infaq-donasi') ||
-      pathname.startsWith('/profile') ||
-      pathname.startsWith('/pengaturan') ||
-      pathname.startsWith('/alumni') ||
       pathname.startsWith('/admin') ||
-      pathname.startsWith('/panel-');
+      pathname.startsWith('/panel-') ||
+      pathname.startsWith('/exam');
 
-    if (!isDismissed && !isAllowedPath) {
+    if (!dismissedForThisOpen && !isExemptPath) {
       setIsOpen(true);
     }
-  }, [status, pathname]);
+  }, [shouldTriggerPopup, dismissedForThisOpen, pathname]);
 
   const handleClose = () => {
     setIsOpen(false);
-    if (status) {
-      const sessionKey = `mti_infaq_popup_dismissed_${status.month_name}_${status.current_year}`;
-      try {
-        sessionStorage.setItem(sessionKey, 'true');
-      } catch (e) {
-        console.error(e);
-      }
-    }
+    setDismissedForThisOpen(true);
   };
 
   const formatIDR = (num: number) => {
@@ -118,7 +118,6 @@ export function InfaqSuspendGuard({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Allow larger photos since client-side compression will downsize them
     if (file.size > 25 * 1024 * 1024) {
       toast.error('Ukuran file maksimal 25MB');
       return;
@@ -143,7 +142,7 @@ export function InfaqSuspendGuard({
       });
 
       setProofUrl(publicUrl);
-      toast.success('Bukti transfer berhasil diunggah');
+      toast.success('Bukti transfer berhasil diunggah! Klik "Kirim Bukti Infaq" untuk menghentikan notifikasi.');
     } catch (err: any) {
       console.error('Upload error:', err);
       toast.error(`Gagal mengunggah file: ${err.message || err}`);
@@ -179,8 +178,9 @@ export function InfaqSuspendGuard({
 
       const data = await res.json();
       if (res.ok && data.success) {
-        toast.success('Alhamdulillah, konfirmasi infaq berhasil dikirim! Syukron jazakillahu khayran.');
+        toast.success('Alhamdulillah, bukti transfer berhasil dikirim! Notifikasi infaq bulan ini otomatis berhenti.');
         setIsOpen(false);
+        setDismissedForThisOpen(true);
         if (onStatusRefresh) {
           onStatusRefresh();
         } else {
@@ -197,42 +197,89 @@ export function InfaqSuspendGuard({
     }
   };
 
+  const isOverdue = Boolean(status?.is_suspended);
+  const isWarning = status?.phase === 'warning';
+
+  const topBarClass = isOverdue
+    ? 'bg-gradient-to-r from-rose-500 via-amber-500 to-rose-600'
+    : isWarning
+    ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600'
+    : 'bg-gradient-to-r from-emerald-600 via-teal-600 to-green-700';
+
+  const badgeClass = isOverdue
+    ? 'text-rose-600 bg-rose-50 border-rose-200'
+    : isWarning
+    ? 'text-amber-700 bg-amber-50 border-amber-200'
+    : 'text-emerald-700 bg-emerald-50 border-emerald-200';
+
+  const iconBoxClass = isOverdue
+    ? 'bg-rose-50 border-rose-100 text-rose-600'
+    : isWarning
+    ? 'bg-amber-50 border-amber-100 text-amber-600'
+    : 'bg-emerald-50 border-emerald-100 text-emerald-700';
+
   return (
     <>
-      {/* Render children normally without blocking */}
       {children}
 
-      {/* Dismissible Reminder Dialog Popup */}
-      {status && status.is_suspended && (
+      {status && shouldTriggerPopup && (
         <Dialog open={isOpen} onOpenChange={(open) => {
           if (!open) handleClose();
           else setIsOpen(true);
         }}>
-          <DialogContent 
+          <DialogContent
             onPointerDownOutside={(e) => e.preventDefault()}
             onInteractOutside={(e) => e.preventDefault()}
-            className="max-w-md w-[95vw] sm:w-full p-0 overflow-hidden rounded-3xl border border-rose-100 shadow-2xl"
+            className={`max-w-md w-[95vw] sm:w-full p-0 overflow-hidden rounded-3xl border shadow-2xl ${
+              isOverdue ? 'border-rose-100' : isWarning ? 'border-amber-100' : 'border-emerald-100'
+            }`}
           >
-            {/* Top Warning Bar */}
-            <div className="h-2 bg-gradient-to-r from-rose-500 via-amber-500 to-rose-600" />
+            {/* Top Accent Bar */}
+            <div className={`h-2 ${topBarClass}`} />
 
             <div className="p-4 sm:p-5 space-y-3.5 max-h-[88vh] overflow-y-auto">
               <DialogHeader className="space-y-1.5 text-center">
-                <div className="mx-auto w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 shadow-inner">
-                  <ShieldAlert className="w-5 h-5" />
+                <div className={`mx-auto w-10 h-10 rounded-2xl border flex items-center justify-center shadow-inner ${iconBoxClass}`}>
+                  {isOverdue ? (
+                    <ShieldAlert className="w-5 h-5" />
+                  ) : isWarning ? (
+                    <Clock className="w-5 h-5" />
+                  ) : (
+                    <HeartHandshake className="w-5 h-5" />
+                  )}
                 </div>
                 <div className="inline-block">
-                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-rose-600 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
-                    Pengingat Infaq Bulanan
+                  <span className={`text-[10px] font-extrabold uppercase tracking-widest border px-2.5 py-0.5 rounded-full ${badgeClass}`}>
+                    {isOverdue
+                      ? 'Akad Infaq Belum Dikonfirmasi'
+                      : isWarning
+                      ? `Batas Akhir ${status.days_left} Hari Lagi`
+                      : 'Pengingat Akad Infaq • Mulai Tgl 1'}
                   </span>
                 </div>
                 <DialogTitle className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">
-                  Infaq Bulan {status.month_name} {status.current_year}
+                  Akad Infaq Bulan {status.month_name} {status.current_year}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-gray-600 leading-relaxed">
-                  Afwan Ukhti <strong>{user.full_name}</strong>, batas waktu konfirmasi infaq bulanan (tanggal 10 {status.month_name}) telah terlewati. Mohon selesaikan konfirmasi infaq operasional sebesar <strong className="text-emerald-800 font-bold">{formatIDR(status.commitment_amount)}</strong>.
+                  {isOverdue ? (
+                    <>
+                      Afwan Ukhti <strong>{user.full_name}</strong>, bukti transfer akad infaq bulan {status.month_name} belum kami terima (batas tgl 10 telah terlewati). Mohon unggah bukti transfer sebesar <strong className="text-emerald-800 font-bold">{formatIDR(status.commitment_amount)}</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Assalamu&apos;alaikum Ukhti <strong>{user.full_name}</strong> 🌸 Memasuki bulan {status.month_name} {status.current_year}, mohon tunaikan komitmen akad infaq sebesar <strong className="text-emerald-800 font-bold">{formatIDR(status.commitment_amount)}</strong>.
+                    </>
+                  )}
                 </DialogDescription>
               </DialogHeader>
+
+              {/* Stop Notification Notice */}
+              <div className="flex items-start gap-2 bg-emerald-50/80 border border-emerald-200/80 rounded-xl px-3 py-2 text-[11px] text-emerald-900">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Cukup upload bukti transfer</strong> untuk langsung menghentikan notifikasi pop-up bulan ini — tidak perlu menunggu validasi admin.
+                </span>
+              </div>
 
               {/* Bank Info Card */}
               <div className="bg-gradient-to-br from-emerald-950 to-emerald-900 text-white p-3.5 rounded-2xl shadow-sm relative overflow-hidden">
@@ -244,6 +291,7 @@ export function InfaqSuspendGuard({
                         7345608197
                       </span>
                       <button
+                        type="button"
                         onClick={copyBankNumber}
                         className="px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-white transition-colors flex items-center gap-1 text-[11px]"
                         title="Salin nomor rekening"
@@ -360,7 +408,7 @@ export function InfaqSuspendGuard({
                     className="rounded-xl h-9 text-xs font-bold text-gray-600 hover:text-gray-900 border-gray-200 hover:bg-gray-100 gap-1"
                   >
                     <BookOpen className="w-3.5 h-3.5" />
-                    <span>Tutup & Lanjutkan Belajar</span>
+                    <span>Tutup Sementara</span>
                   </Button>
                 </div>
               </form>

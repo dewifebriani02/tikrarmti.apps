@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { createSupabaseAdmin } from '@/lib/supabase';
 import { requireAdmin } from '@/lib/rbac';
 import { ApiResponses } from '@/lib/api-responses';
+import { ensureMtiFeatureSchema } from '@/lib/juz-progression-server';
 
 const supabaseAdmin = createSupabaseAdmin();
 
@@ -10,6 +11,8 @@ export async function GET(request: NextRequest) {
     // 1. Authorization check
     const authError = await requireAdmin();
     if (authError) return authError;
+
+    await ensureMtiFeatureSchema();
 
     // Get pagination parameters from query string
     const { searchParams } = new URL(request.url);
@@ -31,6 +34,8 @@ export async function GET(request: NextRequest) {
           full_name,
           email,
           whatsapp,
+          is_kader_muallimah,
+          admin_allow_tikrar_without_juz30,
           muallimah_registrations!muallimah_registrations_user_id_fkey(*)
         ),
         batch:batches(name)
@@ -59,7 +64,7 @@ export async function GET(request: NextRequest) {
       return ApiResponses.databaseError(error);
     }
 
-    // Map data to maintain backward compatibility if needed, 
+    // Map data to maintain backward compatibility if needed,
     // or just pass it as is to the new MuallimahTab
     const mappedData = data?.map(item => {
       // Get the most recent registration profile for this user
@@ -69,6 +74,7 @@ export async function GET(request: NextRequest) {
         ...item, // Akad data overrides profile data for fields like status, preferred_juz, etc.
         id: item.id, // Use akad ID as primary
         profile_id: profile.id,
+        is_kader_muallimah: Boolean(item.user?.is_kader_muallimah),
         batch: item.batch,
         user: item.user
       };
