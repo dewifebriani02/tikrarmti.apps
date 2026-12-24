@@ -37,6 +37,22 @@ interface KalenderApiPayload {
   isAdmin: boolean;
 }
 
+interface MonthCell {
+  iso: string;
+  day: number;
+  inCurrentMonth: boolean;
+}
+
+interface WeekEventSegment {
+  event: CalendarMergedItem;
+  startCol: number; // 0..6
+  endCol: number; // 0..6
+  span: number; // 1..7
+  continuesLeft: boolean;
+  continuesRight: boolean;
+  clickIso: string;
+}
+
 const PHASE_META: Record<
   CurriculumPhase,
   { label: string; bg: string; text: string; border: string; dot: string }
@@ -94,61 +110,70 @@ const PHASE_META: Record<
 
 const EVENT_TYPE_META: Record<
   CalendarEventType,
-  { label: string; badge: string; dot: string; pill: string }
+  { label: string; badge: string; dot: string; pill: string; bar: string }
 > = {
   kbm: {
     label: 'KBM & Kurikulum',
     badge: 'bg-emerald-50 text-emerald-800 border-emerald-200',
     dot: 'bg-emerald-600',
     pill: 'bg-emerald-100 text-emerald-900',
+    bar: 'bg-emerald-100/95 hover:bg-emerald-200/90 text-emerald-950 border-emerald-300/80',
   },
   ujian: {
     label: 'Ujian',
     badge: 'bg-indigo-50 text-indigo-800 border-indigo-200',
     dot: 'bg-indigo-600',
     pill: 'bg-indigo-100 text-indigo-900',
+    bar: 'bg-indigo-100/95 hover:bg-indigo-200/90 text-indigo-950 border-indigo-300/80',
   },
   libur: {
     label: 'Hari Libur',
     badge: 'bg-rose-50 text-rose-800 border-rose-200',
     dot: 'bg-rose-500',
     pill: 'bg-rose-100 text-rose-900',
+    bar: 'bg-rose-100/95 hover:bg-rose-200/90 text-rose-950 border-rose-300/80',
   },
   infaq: {
     label: 'Infaq Bulanan',
     badge: 'bg-amber-50 text-amber-800 border-amber-200',
     dot: 'bg-amber-500',
     pill: 'bg-amber-100 text-amber-900',
+    bar: 'bg-amber-100/95 hover:bg-amber-200/90 text-amber-950 border-amber-300/80',
   },
   pendaftaran: {
     label: 'Pendaftaran',
     badge: 'bg-sky-50 text-sky-800 border-sky-200',
     dot: 'bg-sky-500',
     pill: 'bg-sky-100 text-sky-900',
+    bar: 'bg-sky-100/95 hover:bg-sky-200/90 text-sky-950 border-sky-300/80',
   },
   daftar_ulang: {
     label: 'Daftar Ulang',
     badge: 'bg-teal-50 text-teal-800 border-teal-200',
     dot: 'bg-teal-500',
     pill: 'bg-teal-100 text-teal-900',
+    bar: 'bg-teal-100/95 hover:bg-teal-200/90 text-teal-950 border-teal-300/80',
   },
   wisuda: {
     label: 'Wisuda',
     badge: 'bg-purple-50 text-purple-800 border-purple-200',
     dot: 'bg-purple-600',
     pill: 'bg-purple-100 text-purple-900',
+    bar: 'bg-purple-100/95 hover:bg-purple-200/90 text-purple-950 border-purple-300/80',
   },
   kajian: {
     label: 'Kajian',
     badge: 'bg-orange-50 text-orange-800 border-orange-200',
     dot: 'bg-orange-500',
     pill: 'bg-orange-100 text-orange-900',
+    bar: 'bg-orange-100/95 hover:bg-orange-200/90 text-orange-950 border-orange-300/80',
   },
   lainnya: {
     label: 'Lainnya',
     badge: 'bg-gray-100 text-gray-700 border-gray-200',
     dot: 'bg-gray-500',
     pill: 'bg-gray-100 text-gray-800',
+    bar: 'bg-gray-100 hover:bg-gray-200 text-gray-900 border-gray-300/80',
   },
 };
 
@@ -179,9 +204,15 @@ function formatRangeId(start: string, end: string): string {
   return `${formatDateId(start)} – ${formatDateId(end)}`;
 }
 
-function toIsoDate(year: number, monthIndex: number, day: number): string {
-  const dt = new Date(Date.UTC(year, monthIndex, day));
-  return dt.toISOString().slice(0, 10);
+function getCalendarBarLabel(
+  title: string,
+  span: number,
+  selectedBatchName?: string | null
+): string {
+  if (span >= 3 || !selectedBatchName) return title;
+  const escaped = selectedBatchName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const stripped = title.replace(new RegExp(`\\s*${escaped}\\s*$`, 'i'), '').trim();
+  return stripped.length >= 4 ? stripped : title;
 }
 
 export default function KalenderMtiPage() {
@@ -241,20 +272,14 @@ export default function KalenderMtiPage() {
   const mergedEvents = data?.mergedEvents || [];
   const currentWeek = data?.currentWeek || null;
 
-  // Compute monthly grid cells (Monday-first, 6 rows = 42 cells)
-  const monthGrid = useMemo(() => {
+  // Compute monthly grid cells (Monday-first) grouped into week rows of 7 days
+  const monthWeeks = useMemo(() => {
     const firstDayUtc = new Date(Date.UTC(viewYear, viewMonth, 1));
-    // JS getUTCDay: 0=Sun, 1=Mon, ..., 6=Sat -> Monday-first offset:
     const startOffset = (firstDayUtc.getUTCDay() + 6) % 7;
     const daysInMonth = new Date(Date.UTC(viewYear, viewMonth + 1, 0)).getUTCDate();
     const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
 
-    const cells: Array<{
-      iso: string;
-      day: number;
-      inCurrentMonth: boolean;
-    }> = [];
-
+    const cells: MonthCell[] = [];
     for (let i = 0; i < totalCells; i++) {
       const dayNum = i - startOffset + 1;
       const dt = new Date(Date.UTC(viewYear, viewMonth, dayNum));
@@ -265,8 +290,71 @@ export default function KalenderMtiPage() {
         inCurrentMonth: dt.getUTCMonth() === viewMonth,
       });
     }
-    return cells;
-  }, [viewYear, viewMonth]);
+
+    const weeks: Array<{
+      days: MonthCell[];
+      lanes: WeekEventSegment[][];
+    }> = [];
+
+    for (let rowStart = 0; rowStart < cells.length; rowStart += 7) {
+      const days = cells.slice(rowStart, rowStart + 7);
+      const weekStart = days[0].iso;
+      const weekEnd = days[6].iso;
+
+      const segments: WeekEventSegment[] = [];
+      for (const ev of mergedEvents) {
+        if (ev.end_date < weekStart || ev.start_date > weekEnd) continue;
+        const clampedStart = ev.start_date < weekStart ? weekStart : ev.start_date;
+        const clampedEnd = ev.end_date > weekEnd ? weekEnd : ev.end_date;
+        const startCol = Math.max(
+          0,
+          days.findIndex((d) => d.iso === clampedStart)
+        );
+        const endColIdx = days.findIndex((d) => d.iso === clampedEnd);
+        const endCol = endColIdx === -1 ? 6 : endColIdx;
+        const span = Math.max(1, endCol - startCol + 1);
+
+        segments.push({
+          event: ev,
+          startCol,
+          endCol,
+          span,
+          continuesLeft: ev.start_date < weekStart,
+          continuesRight: ev.end_date > weekEnd,
+          clickIso: clampedStart,
+        });
+      }
+
+      // Multi-day spanning events first (longest span on top), then earlier start date
+      segments.sort((a, b) => {
+        if (b.span !== a.span) return b.span - a.span;
+        if (a.startCol !== b.startCol) return a.startCol - b.startCol;
+        return a.event.title.localeCompare(b.event.title);
+      });
+
+      const lanes: WeekEventSegment[][] = [];
+      for (const seg of segments) {
+        let placed = false;
+        for (const lane of lanes) {
+          const overlaps = lane.some(
+            (existing) => !(seg.endCol < existing.startCol || seg.startCol > existing.endCol)
+          );
+          if (!overlaps) {
+            lane.push(seg);
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) {
+          lanes.push([seg]);
+        }
+      }
+
+      weeks.push({ days, lanes });
+    }
+
+    return weeks;
+  }, [viewYear, viewMonth, mergedEvents]);
 
   const monthLabel = useMemo(() => {
     const dt = new Date(Date.UTC(viewYear, viewMonth, 1));
@@ -335,13 +423,13 @@ export default function KalenderMtiPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
       {/* Header & Batch Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold mb-2">
             <CalendarIcon className="w-3.5 h-3.5" />
-            <span>Kalender Akademik & Kurikulum MTI</span>
+            <span>Kalender Akademik &amp; Kurikulum MTI</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
             Kalender Kurikulum MTI
@@ -516,9 +604,9 @@ export default function KalenderMtiPage() {
 
           {/* TAB 1: KALENDER BULANAN */}
           {activeTab === 'monthly' && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Monthly Grid */}
-              <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-200 shadow-2xs overflow-hidden">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Monthly Grid with Spanning Week Event Bars */}
+              <div className="lg:col-span-8 xl:col-span-9 bg-white rounded-2xl border border-gray-200 shadow-2xs overflow-hidden">
                 <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-gray-100 bg-gray-50/70">
                   <div className="flex items-center gap-2">
                     <button
@@ -551,96 +639,179 @@ export default function KalenderMtiPage() {
                 </div>
 
                 {/* Day Headers */}
-                <div className="grid grid-cols-7 border-b border-gray-100 bg-gray-50/40">
+                <div className="grid grid-cols-7 border-b border-gray-200 bg-gray-50/60">
                   {DAY_HEADERS.map((d) => (
                     <div
                       key={d}
-                      className="py-2 text-center text-[11px] font-bold uppercase tracking-wider text-gray-500"
+                      className="py-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-gray-500"
                     >
                       {d}
                     </div>
                   ))}
                 </div>
 
-                {/* Calendar Cells */}
-                <div className="grid grid-cols-7 divide-x divide-y divide-gray-100">
-                  {monthGrid.map((cell) => {
-                    const dayEvents = getEventsForDate(cell.iso);
-                    const dayWeek = getWeekForDate(cell.iso);
-                    const isToday = cell.iso === todayWib;
-                    const isSelected = cell.iso === selectedDate;
-                    const hasHoliday = dayEvents.some((e) => e.event_type === 'libur');
+                {/* Week Rows */}
+                <div className="divide-y divide-gray-200">
+                  {monthWeeks.map((week, weekIdx) => (
+                    <div
+                      key={week.days[0]?.iso || weekIdx}
+                      className="relative min-h-[78px] sm:min-h-[104px]"
+                    >
+                      {/* Background Clickable Day Columns */}
+                      <div className="grid grid-cols-7 absolute inset-0 divide-x divide-gray-100">
+                        {week.days.map((cell) => {
+                          const dayEvents = getEventsForDate(cell.iso);
+                          const isSelected = cell.iso === selectedDate;
+                          const hasHoliday = dayEvents.some((e) => e.event_type === 'libur');
 
-                    return (
-                      <button
-                        key={cell.iso}
-                        type="button"
-                        onClick={() => setSelectedDate(cell.iso)}
-                        className={`min-h-[68px] sm:min-h-[84px] p-1.5 sm:p-2 text-left flex flex-col justify-between transition-colors relative ${
-                          !cell.inCurrentMonth ? 'bg-gray-50/70 text-gray-400' : 'bg-white text-gray-800'
-                        } ${
-                          isSelected
-                            ? 'ring-2 ring-inset ring-emerald-600 bg-emerald-50/40'
-                            : 'hover:bg-emerald-50/20'
-                        } ${hasHoliday && cell.inCurrentMonth ? 'bg-rose-50/30' : ''}`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span
-                            className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-semibold ${
-                              isToday
-                                ? 'bg-emerald-600 text-white'
-                                : hasHoliday && cell.inCurrentMonth
-                                ? 'text-rose-700'
-                                : ''
-                            }`}
-                          >
-                            {cell.day}
-                          </span>
-                          {dayWeek && cell.inCurrentMonth && (
-                            <span className="hidden sm:inline text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
-                              P{dayWeek.week_number}
-                            </span>
-                          )}
-                        </div>
+                          return (
+                            <button
+                              key={cell.iso}
+                              type="button"
+                              onClick={() => setSelectedDate(cell.iso)}
+                              aria-label={`Pilih tanggal ${formatDateId(cell.iso)}`}
+                              className={`w-full h-full text-left transition-colors focus:outline-none ${
+                                !cell.inCurrentMonth
+                                  ? 'bg-gray-50/75'
+                                  : hasHoliday
+                                  ? 'bg-rose-50/35'
+                                  : 'bg-white'
+                              } ${
+                                isSelected
+                                  ? 'ring-2 ring-inset ring-emerald-600 bg-emerald-50/45 z-10'
+                                  : 'hover:bg-emerald-50/25'
+                              }`}
+                            />
+                          );
+                        })}
+                      </div>
 
-                        {/* Event Indicators */}
-                        <div className="mt-1 space-y-0.5">
-                          <div className="flex sm:hidden flex-wrap gap-1">
-                            {dayEvents.slice(0, 4).map((ev) => (
-                              <span
-                                key={ev.id}
-                                className={`w-1.5 h-1.5 rounded-full ${
-                                  EVENT_TYPE_META[ev.event_type]?.dot || 'bg-gray-400'
-                                }`}
-                              />
-                            ))}
-                          </div>
-                          <div className="hidden sm:block space-y-0.5">
-                            {dayEvents.slice(0, 2).map((ev) => (
+                      {/* Foreground Layer: Date Numbers + Spanning Event Bars */}
+                      <div className="relative z-10 pointer-events-none">
+                        {/* Top Date Header Row */}
+                        <div className="grid grid-cols-7">
+                          {week.days.map((cell) => {
+                            const dayEvents = getEventsForDate(cell.iso);
+                            const dayWeek = getWeekForDate(cell.iso);
+                            const isToday = cell.iso === todayWib;
+                            const hasHoliday = dayEvents.some((e) => e.event_type === 'libur');
+
+                            return (
                               <div
-                                key={ev.id}
-                                className={`text-[10px] font-medium truncate px-1.5 py-0.5 rounded ${
-                                  EVENT_TYPE_META[ev.event_type]?.pill || 'bg-gray-100 text-gray-700'
-                                }`}
+                                key={cell.iso}
+                                className="px-1.5 sm:px-2 pt-1.5 pb-1 flex items-center justify-between gap-1"
                               >
-                                {ev.title}
+                                <span
+                                  className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-semibold ${
+                                    isToday
+                                      ? 'bg-emerald-600 text-white shadow-2xs'
+                                      : !cell.inCurrentMonth
+                                      ? 'text-gray-400'
+                                      : hasHoliday
+                                      ? 'text-rose-700'
+                                      : 'text-gray-800'
+                                  }`}
+                                >
+                                  {cell.day}
+                                </span>
+                                {dayWeek && cell.inCurrentMonth && (
+                                  <span className="hidden sm:inline text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 rounded">
+                                    P{dayWeek.week_number}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Mobile (< sm): Compact Dots per Day */}
+                        <div className="grid grid-cols-7 sm:hidden pb-2">
+                          {week.days.map((cell) => {
+                            const dayEvents = getEventsForDate(cell.iso);
+                            return (
+                              <div
+                                key={cell.iso}
+                                className="px-1.5 flex flex-wrap gap-1 min-h-[16px]"
+                              >
+                                {dayEvents.slice(0, 4).map((ev) => (
+                                  <span
+                                    key={ev.id}
+                                    className={`w-1.5 h-1.5 rounded-full ${
+                                      EVENT_TYPE_META[ev.event_type]?.dot || 'bg-gray-400'
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Desktop/Tablet (sm+): Spanning Horizontal Event Bars (No Mid-Word Truncation) */}
+                        {week.lanes.length > 0 && (
+                          <div className="hidden sm:flex flex-col gap-1 px-1 pb-2">
+                            {week.lanes.map((lane, laneIdx) => (
+                              <div
+                                key={laneIdx}
+                                className="grid grid-cols-7 gap-x-1 items-stretch"
+                              >
+                                {lane.map((seg) => {
+                                  const meta =
+                                    EVENT_TYPE_META[seg.event.event_type] ||
+                                    EVENT_TYPE_META.lainnya;
+                                  const displayTitle = getCalendarBarLabel(
+                                    seg.event.title,
+                                    seg.span,
+                                    data.selectedBatch?.name
+                                  );
+                                  const radiusClass =
+                                    seg.continuesLeft && seg.continuesRight
+                                      ? 'rounded-none'
+                                      : seg.continuesLeft
+                                      ? 'rounded-r-md rounded-l-none'
+                                      : seg.continuesRight
+                                      ? 'rounded-l-md rounded-r-none'
+                                      : 'rounded-md';
+
+                                  return (
+                                    <button
+                                      key={`${seg.event.id}-${weekIdx}-${seg.startCol}`}
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setSelectedDate(seg.clickIso);
+                                      }}
+                                      title={`${seg.event.title} (${formatRangeId(
+                                        seg.event.start_date,
+                                        seg.event.end_date
+                                      )})`}
+                                      style={{
+                                        gridColumn: `${seg.startCol + 1} / span ${seg.span}`,
+                                      }}
+                                      className={`pointer-events-auto text-left border px-2 py-1 text-[11px] font-semibold leading-snug whitespace-normal break-words transition-colors flex items-start gap-1.5 ${radiusClass} ${meta.bar}`}
+                                    >
+                                      <span
+                                        className={`w-1.5 h-1.5 rounded-full shrink-0 mt-1 ${meta.dot}`}
+                                      />
+                                      <span className="min-w-0">
+                                        {seg.continuesLeft ? '‹ ' : ''}
+                                        {displayTitle}
+                                        {seg.continuesRight ? ' ›' : ''}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
                               </div>
                             ))}
-                            {dayEvents.length > 2 && (
-                              <div className="text-[10px] text-gray-500 font-medium pl-1">
-                                +{dayEvents.length - 2} lainnya
-                              </div>
-                            )}
                           </div>
-                        </div>
-                      </button>
-                    );
-                  })}
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
                 {/* Legend */}
                 <div className="px-4 py-3 bg-gray-50/60 border-t border-gray-100 flex flex-wrap gap-3 text-xs text-gray-600">
-                  {(['kbm', 'ujian', 'libur', 'infaq', 'pendaftaran', 'wisuda'] as CalendarEventType[]).map(
+                  {(['kbm', 'ujian', 'libur', 'infaq', 'pendaftaran', 'daftar_ulang', 'wisuda'] as CalendarEventType[]).map(
                     (type) => (
                       <div key={type} className="inline-flex items-center gap-1.5">
                         <span className={`w-2.5 h-2.5 rounded-full ${EVENT_TYPE_META[type].dot}`} />
@@ -652,7 +823,7 @@ export default function KalenderMtiPage() {
               </div>
 
               {/* Selected Date Detail Panel */}
-              <div className="bg-white rounded-2xl border border-gray-200 shadow-2xs p-5 space-y-4 h-fit">
+              <div className="lg:col-span-4 xl:col-span-3 bg-white rounded-2xl border border-gray-200 shadow-2xs p-5 space-y-4 h-fit">
                 <div className="border-b border-gray-100 pb-3">
                   <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
                     Detail Tanggal

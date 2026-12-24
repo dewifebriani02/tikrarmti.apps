@@ -37,6 +37,7 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
   // Authenticated routes with sidebar (dashboard and other app pages)
   const authenticatedRoutes = [
     '/dashboard',
+    '/kalender',
     '/jurnal-harian',
     '/jurnal-pra-tikrar',
     '/tashih',
